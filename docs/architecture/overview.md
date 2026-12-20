@@ -1,6 +1,6 @@
 <div align="center">
 
-# HETFS Shell Config — Architecture Overview
+# Shell Config Architecture Overview
 
 </div>
 
@@ -13,10 +13,10 @@ HETFS Shell Config provides a modular, cross-platform approach to managing shell
 The project supports five shells:
 
 - [Bash](https://www.gnu.org/software/bash/)
-- [Zsh](https://www.zsh.org/)
 - [Fish](https://fishshell.com/)
-- [PowerShell 7+](https://github.com/PowerShell/PowerShell)
 - [Nushell](https://www.nushell.sh/)
+- [PowerShell 7+](https://github.com/PowerShell/PowerShell)
+- [Zsh](https://www.zsh.org/)
 
 Its primary responsibility is to define and maintain shell-specific configuration, functionality, and integration contracts while preserving the native behavior of each shell.
 
@@ -121,10 +121,10 @@ Each supported shell is an independent configuration target.
 | Shell | Configuration model | Minimum version policy | Official link |
 | --- | --- | --- | --- |
 | **Bash** | Native Bash configuration | To be established | [Bash](https://www.gnu.org/software/bash/) |
-| **Zsh** | Native Zsh configuration | To be established | [Zsh](https://www.zsh.org/) |
 | **Fish** | Native Fish configuration | To be established | [Fish](https://fishshell.com/) |
-| **PowerShell** | Native PowerShell configuration | PowerShell 7+ | [PowerShell](https://github.com/PowerShell/PowerShell) |
 | **Nushell** | Native Nushell configuration | To be established | [Nushell](https://www.nushell.sh/) |
+| **PowerShell** | Native PowerShell configuration | PowerShell 7+ | [PowerShell](https://github.com/PowerShell/PowerShell) |
+| **Zsh** | Native Zsh configuration | To be established | [Zsh](https://www.zsh.org/) |
 
 Minimum versions must be explicitly documented before implementation is considered stable.
 
@@ -138,8 +138,8 @@ For example:
 
 - [Bash](https://www.gnu.org/software/bash/) and [Zsh](https://www.zsh.org/) may use different completion and prompt initialization mechanisms.
 - [Fish](https://fishshell.com/) has its own configuration language and completion model.
-- [PowerShell](https://github.com/PowerShell/PowerShell) uses its own profile and module system.
 - [Nushell](https://www.nushell.sh/) uses structured data and its own native configuration model.
+- [PowerShell](https://github.com/PowerShell/PowerShell) uses its own profile and module system.
 
 These differences are intentional and must remain visible in the implementation.
 
@@ -208,13 +208,15 @@ Provides optional integration with compatible command-line tools.
 
 Examples include:
 
-- [fzf](https://github.com/junegunn/fzf) — general-purpose command-line fuzzy finder[reference:0]
+- [bat](https://github.com/sharkdp/bat) — `cat` clone with syntax highlighting
+- [direnv](https://github.com/direnv/direnv) — per-directory environment loader
+- [eza](https://github.com/eza-community/eza) — modern replacement for `ls`
+- [fd](https://github.com/sharkdp/fd) — simple, fast, and user-friendly alternative to `find`
+- [fzf](https://github.com/junegunn/fzf) — general-purpose command-line fuzzy finder
+- [ripgrep](https://github.com/BurntSushi/ripgrep) — line-oriented search tool
+- [starship](https://github.com/starship/starship) — cross-shell prompt
+- [yazi](https://github.com/sxyazi/yazi) — fast terminal file manager
 - [zoxide](https://github.com/ajeetdsouza/zoxide) — smarter `cd` command
-- [starship](https://github.com/starship/starship) — cross-shell prompt[reference:2]
-- [eza](https://github.com/eza-community/eza) — modern replacement for `ls`[reference:3]
-- [bat](https://github.com/sharkdp/bat) — `cat` clone with syntax highlighting[reference:4]
-- [ripgrep](https://github.com/BurntSushi/ripgrep) — line-oriented search tool[reference:5]
-- [direnv](https://github.com/direnv/direnv) — per-directory environment loader[reference:6]
 
 These are integration examples, not mandatory dependencies.
 
@@ -295,7 +297,7 @@ HETFS Shell Config operates within an ecosystem of independently maintained repo
 
 | Repository | Architectural responsibility |
 | --- | --- |
-| **[hetfs/shell-config](https://github.com/hetfs/shell-config)** | Native configuration for Bash, Zsh, Fish, PowerShell, and Nushell |
+| **[hetfs/shell-config](https://github.com/hetfs/shell-config)** | Native configuration for Bash, Fish, Nushell, PowerShell, and Zsh |
 | **[hetfs/pwsh-config](https://github.com/hetfs/pwsh-config)** | Dedicated PowerShell 7+ profile configuration and management |
 | **[hetfs/nvim-config](https://github.com/hetfs/nvim-config)** | Neovim configuration |
 | **[hetfs/wezterm-config](https://github.com/hetfs/wezterm-config/blob/main/README.md)** | WezTerm terminal emulator configuration |
@@ -367,7 +369,7 @@ The following decisions establish the initial architectural direction.
 
 | Decision | Direction |
 | --- | --- |
-| Official shell scope | Bash, Zsh, Fish, PowerShell, and Nushell |
+| Official shell scope | Bash, Fish, Nushell, PowerShell, and Zsh |
 | PowerShell compatibility | PowerShell 7+ |
 | Configuration model | Native configuration per shell |
 | Architecture | Modular and shell-aware |
