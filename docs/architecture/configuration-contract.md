@@ -1,20 +1,40 @@
-
-
 <div align="center">
 
-#  Configuration Contract
+# Configuration Contract
 
-Predictable initialization. Explicit ownership. Safe configuration.
+**Predictable initialization. Explicit ownership. Safe configuration.**
 
 </div>
 
 ---
 
+## Table of Contents
+
+1. [Purpose](#1-purpose)
+2. [Configuration Principles](#2-configuration-principles)
+3. [Configuration Ownership](#3-configuration-ownership)
+4. [Configuration Entry Points](#4-configuration-entry-points)
+5. [Configuration Module Contract](#5-configuration-module-contract)
+6. [Environment Management Contract](#6-environment-management-contract)
+7. [Optional Integration Contract](#7-optional-integration-contract)
+8. [Functions, Aliases, and Command Overrides](#8-functions-aliases-and-command-overrides)
+9. [Prompt and Interactive Behavior](#9-prompt-and-interactive-behavior)
+10. [Configuration Deployment Contract](#10-configuration-deployment-contract)
+11. [Error Handling and Diagnostics](#11-error-handling-and-diagnostics)
+12. [Performance Contract](#12-performance-contract)
+13. [Security Contract](#13-security-contract)
+14. [Validation Requirements](#14-validation-requirements)
+15. [Architectural Constraints](#15-architectural-constraints)
+16. [Future Configuration Decisions](#16-future-configuration-decisions)
+17. [Acceptance Criteria](#17-acceptance-criteria)
+
+---
+
 ## 1. Purpose
 
-This document defines the configuration contract for HETFS Shell Config.
+This document defines the configuration contract for **HETFS Shell Config**.
 
-It establishes the rules governing how configuration components are organized, initialized, integrated, validated, and maintained across the five officially supported shells:
+It establishes the rules that govern how configuration components are organized, initialized, integrated, validated, and maintained across the five officially supported shells:
 
 - [Bash](https://www.gnu.org/software/bash/)
 - [Fish](https://fishshell.com/)
@@ -22,9 +42,9 @@ It establishes the rules governing how configuration components are organized, i
 - [PowerShell 7+](https://github.com/PowerShell/PowerShell)
 - [Zsh](https://www.zsh.org/)
 
-The contract ensures that configuration remains modular, predictable, portable, and maintainable without compromising native shell behavior.
+The contract keeps configuration modular, predictable, portable, and maintainable without compromising native shell behavior. All configuration implementations must comply with the requirements defined here.
 
-All configuration implementations must comply with the requirements defined in this document.
+---
 
 ## 2. Configuration Principles
 
@@ -32,21 +52,15 @@ Every configuration component must follow these principles.
 
 ### 2.1 Native configuration
 
-Each shell must use its native configuration language and initialization mechanisms.
-
-Configuration must not depend on another shell's runtime or syntax.
+Each shell must use its own configuration language and initialization mechanisms. Configuration must not depend on another shell's runtime or syntax.
 
 ### 2.2 Explicit ownership
 
-Every configuration file and component must have a clearly defined owner.
-
-Shell Config must not silently take ownership of user-managed configuration, external tool configuration, or files maintained by another HETFS repository.
+Every configuration file and component maintained by this repository must have a clearly defined purpose and owner. Shell Config must distinguish its native shell configuration from user-managed configuration and external tool configuration.
 
 ### 2.3 Predictable initialization
 
-Configuration loading must follow a documented initialization contract.
-
-Startup behavior must not depend on network access, package installation, or unrelated external services.
+Configuration loading must follow a documented initialization contract. Startup behavior must not depend on network access, package installation, or unrelated external services.
 
 ### 2.4 Safe execution
 
@@ -58,24 +72,23 @@ Configuration responsibilities must be separated into logical components with ex
 
 ### 2.6 Graceful degradation
 
-Optional functionality must not become a requirement for normal shell operation.
+Optional functionality must never become a requirement for normal shell operation.
 
 ### 2.7 Idempotent behavior
 
 Repeated initialization or deployment must not introduce unnecessary state changes.
 
+---
+
 ## 3. Configuration Ownership
 
-Configuration ownership defines which component is responsible for maintaining a configuration asset.
-
-The project recognizes four ownership categories.
+Ownership defines which component is responsible for maintaining a configuration asset. The project recognizes three categories.
 
 | Ownership category | Responsibility |
 | --- | --- |
 | Shell Config-owned | Native shell configuration maintained by this repository |
 | User-owned | Existing personal configuration outside repository ownership |
 | External tool-owned | Configuration maintained by an external application or tool |
-| HETFS repository-owned | Configuration maintained by another HETFS repository |
 
 ### 3.1 Shell Config-owned configuration
 
@@ -87,53 +100,39 @@ Shell Config may maintain:
 - Completion configuration.
 - Key bindings.
 - Shell-specific environment initialization.
-- Optional tool initialization components.
+- Prompt initialization.
+- Optional external tool initialization components.
+- Shell-specific validation and diagnostic components.
 
 These assets must remain within the documented scope of the repository.
 
 ### 3.2 User-owned configuration
 
-Existing user configuration must be treated as user-owned unless an explicit ownership agreement states otherwise.
+Existing user configuration is user-owned unless an explicit ownership decision establishes otherwise.
 
 The project must not:
 
 - Overwrite existing user configuration silently.
 - Delete unrelated configuration.
 - Replace user-defined functions or aliases without documentation.
-- Modify files outside its deployment scope.
+- Modify files outside its declared deployment scope.
 - Assume that an existing configuration file is safe to replace.
 
 ### 3.3 External tool configuration
 
-External tools retain ownership of their native configuration formats and behavior.
+External tools retain ownership of their native configuration formats and behavior. Shell Config may initialize an integration without taking ownership of the tool's configuration files.
 
-Shell Config may initialize an integration without taking ownership of the tool's configuration files.
+For example, initializing `fzf` does not grant Shell Config ownership of `fzf` options or theme configuration.
 
-For example, initializing `fzf` does not automatically grant Shell Config ownership of `fzf` options or theme configuration.
+Installation, updates, and native configuration management of external tools are outside the scope of this repository.
 
-### 3.4 HETFS repository boundaries
-
-Shell Config must respect the responsibilities of related HETFS repositories.
-
-| Repository | Configuration ownership |
-| --- | --- |
-| `hetfs/shell-config` | Native configuration for Bash, Fish, Nushell, PowerShell, and Zsh |
-| `hetfs/powershell-profile` | Dedicated PowerShell profile implementation |
-| `hetfs/archdotfiles` | User-level dotfiles, configuration assets, templates, and chezmoi management |
-| `hetfs/nvim-config` | Neovim configuration |
-| `hetfs/Arch-hyprland` | System installation, package management, dependencies, and deployment integration |
-
-Cross-repository integration must use explicit contracts.
-
-Duplicating configuration ownership is prohibited unless an architecture decision explicitly authorizes it.
+---
 
 ## 4. Configuration Entry Points
 
-Each supported shell must use its native configuration entry points.
+Each supported shell must use its native configuration entry points. The project must document:
 
-The project must document:
-
-- Which native configuration entry points it supports.
+- Which native entry points it supports.
 - Which startup modes apply.
 - Which components are loaded.
 - Which components are interactive-only.
@@ -149,14 +148,12 @@ Configuration loading must respect native shell startup behavior.
 | Bash | Login, non-login, interactive, and non-interactive startup |
 | Fish | Native configuration and interactive initialization |
 | Nushell | Environment and configuration initialization |
-| PowerShell | Profile scopes and host-specific initialization |
+| PowerShell 7+ | Profile scopes and host-specific initialization |
 | Zsh | Startup file precedence and interactive/login behavior |
 
 ### 4.2 Interactive and non-interactive behavior
 
-Interactive functionality must not be loaded unnecessarily in non-interactive sessions.
-
-Examples of interactive-only functionality include:
+Interactive functionality must not be loaded unnecessarily in non-interactive sessions. Interactive-only functionality includes:
 
 - Prompt initialization.
 - Interactive key bindings.
@@ -180,11 +177,11 @@ Normal shell startup must not:
 
 Installation and deployment operations must remain separate from runtime initialization.
 
+---
+
 ## 5. Configuration Module Contract
 
-Modules are the primary units of configuration organization.
-
-Each module must have a defined responsibility and predictable initialization behavior.
+Modules are the primary units of configuration organization. Each module must have a defined responsibility and predictable initialization behavior.
 
 ### 5.1 Required module metadata
 
@@ -202,15 +199,11 @@ Every independently maintained module must document:
 | Failure behavior | Expected behavior when initialization fails |
 | Validation | Tests required to verify the module |
 
-Metadata may be maintained in documentation or structured configuration, depending on the implementation architecture.
+Metadata may be maintained in documentation or in structured configuration, depending on the implementation architecture.
 
 ### 5.2 Module independence
 
-Modules should remain independently maintainable.
-
-A module must not depend on unrelated functionality.
-
-For example:
+Modules should remain independently maintainable and must not depend on unrelated functionality. For example:
 
 - Completion must not require prompt initialization.
 - Directory navigation must not require fuzzy finding.
@@ -219,12 +212,10 @@ For example:
 
 ### 5.3 Module loading
 
-Modules must be loaded only when their prerequisites are satisfied.
-
-The loading mechanism must:
+Modules must be loaded only when their prerequisites are satisfied. The loading mechanism must:
 
 - Use native shell capabilities.
-- Preserve predictable initialization order.
+- Preserve a predictable initialization order.
 - Avoid circular dependencies.
 - Prevent accidental cross-shell loading.
 - Handle unavailable optional modules safely.
@@ -233,7 +224,7 @@ The exact loading implementation is shell-specific.
 
 ### 5.4 Module failure behavior
 
-Failure behavior must be defined according to module importance.
+Failure behavior is defined by module importance.
 
 | Module type | Failure behavior |
 | --- | --- |
@@ -243,7 +234,9 @@ Failure behavior must be defined according to module importance.
 | Missing optional executable | Continue without the integration |
 | Invalid module configuration | Report the configuration error |
 
-Optional failures must not unnecessarily prevent the shell from starting.
+Optional failures must not prevent the shell from starting.
+
+---
 
 ## 6. Environment Management Contract
 
@@ -251,7 +244,7 @@ Environment initialization establishes the variables and paths required by the s
 
 ### 6.1 Environment variables
 
-Environment variable management must follow these rules:
+Environment variable management must:
 
 - Preserve existing values unless an explicit override is documented.
 - Avoid unnecessary variable creation.
@@ -262,9 +255,7 @@ Environment variable management must follow these rules:
 
 ### 6.2 PATH management
 
-`PATH` modifications must be safe and predictable.
-
-The implementation must:
+`PATH` modifications must be safe and predictable. The implementation must:
 
 - Avoid duplicate entries.
 - Preserve existing entries.
@@ -273,13 +264,11 @@ The implementation must:
 - Check directory availability where appropriate.
 - Avoid unnecessary filesystem operations.
 
-`PATH` modifications must not silently remove user-defined entries.
+`PATH` modifications must never silently remove user-defined entries.
 
 ### 6.3 Environment scope
 
-Environment changes should remain scoped to the current shell process and its child processes.
-
-Persistent system-level or user-level environment changes require an explicit deployment contract.
+Environment changes should remain scoped to the current shell process and its child processes. Persistent system-level or user-level changes are outside normal shell initialization and require an explicitly documented deployment mechanism.
 
 ### 6.4 Environment preservation
 
@@ -292,11 +281,11 @@ Configuration must not unexpectedly modify:
 
 Any intentional override must be documented.
 
+---
+
 ## 7. Optional Integration Contract
 
-External tools are optional integration targets.
-
-Their installation and lifecycle remain outside the normal shell initialization process.
+External tools are optional integration targets. Their installation and lifecycle remain outside normal shell initialization.
 
 ### 7.1 Integration prerequisites
 
@@ -313,9 +302,7 @@ Every integration must define:
 
 ### 7.2 Executable discovery
 
-The configuration must verify executable availability before invoking an external tool.
-
-Detection must:
+Before invoking an external tool, the configuration must verify that its executable is available. Detection must:
 
 - Use native shell discovery mechanisms.
 - Avoid hardcoded installation paths.
@@ -325,13 +312,11 @@ Detection must:
 
 ### 7.3 Initialization
 
-External tool initialization must follow the tool's documented integration mechanism.
-
-The project must not assume that all integrations use the same initialization strategy.
+External tool initialization must follow the tool's documented integration mechanism. The project must not assume that all integrations share one initialization strategy.
 
 ### 7.4 Missing integrations
 
-When an optional tool is unavailable:
+When an optional tool is unavailable, the configuration must:
 
 - Skip its initialization.
 - Preserve normal shell functionality.
@@ -340,9 +325,9 @@ When an optional tool is unavailable:
 
 ### 7.5 Integration isolation
 
-Each integration must operate independently.
+Each integration must operate independently. A failure in one optional integration must not prevent unrelated integrations from loading.
 
-A failure in one optional integration must not prevent unrelated integrations from loading.
+---
 
 ## 8. Functions, Aliases, and Command Overrides
 
@@ -350,15 +335,11 @@ Shell functions and aliases must have clear responsibilities.
 
 ### 8.1 Naming
 
-Project-defined functions and aliases should use documented naming conventions.
-
-Names must avoid unnecessary collisions with native shell commands and common system utilities.
+Project-defined functions and aliases should follow documented naming conventions. Names must avoid unnecessary collisions with native shell commands and common system utilities.
 
 ### 8.2 Native command preservation
 
-The project must not override native commands without a documented reason.
-
-Any intentional override must define:
+The project must not override native commands without a documented reason. Any intentional override must define:
 
 - Its purpose.
 - Its expected behavior.
@@ -378,9 +359,9 @@ Functions should:
 
 ### 8.4 Alias restrictions
 
-Aliases should be used for simple command substitutions.
+Aliases are for simple command substitutions. Complex behavior should use functions or native shell constructs appropriate to the target shell.
 
-Complex behavior should use functions or native shell constructs appropriate to the target shell.
+---
 
 ## 9. Prompt and Interactive Behavior
 
@@ -398,21 +379,17 @@ Prompt initialization must:
 
 ### 9.2 Key bindings
 
-Key bindings must respect native shell behavior.
-
-Configuration must avoid unnecessary conflicts with existing bindings.
+Key bindings must respect native shell behavior and avoid unnecessary conflicts with existing bindings.
 
 ### 9.3 Terminal compatibility
 
-Interactive configuration must not assume that all terminals support identical capabilities.
+Interactive configuration must not assume that all terminals support identical capabilities. Terminal-specific behavior must be detected or explicitly documented.
 
-Terminal-specific behavior must be detected or explicitly documented.
+---
 
 ## 10. Configuration Deployment Contract
 
-Configuration deployment is separate from normal shell startup.
-
-Where deployment functionality is introduced, it must follow an explicit ownership and conflict-resolution model.
+Deployment is separate from normal shell startup. Where deployment functionality is introduced, it must follow an explicit ownership and conflict-resolution model.
 
 ### 10.1 Deployment requirements
 
@@ -429,15 +406,11 @@ Deployment must:
 
 ### 10.2 Idempotency
 
-Repeated deployment with unchanged inputs must not introduce unnecessary changes.
-
-Idempotency must be verified through automated tests.
+Repeated deployment with unchanged inputs must not introduce unnecessary changes. Idempotency must be verified through automated tests.
 
 ### 10.3 Conflict handling
 
-Existing configuration must not be overwritten silently.
-
-The deployment mechanism must define how it handles:
+Existing configuration must not be overwritten silently. The deployment mechanism must define how it handles:
 
 - Missing destination files.
 - Existing managed files.
@@ -448,15 +421,13 @@ The deployment mechanism must define how it handles:
 
 ### 10.4 Atomicity and recovery
 
-Where deployment replaces or generates files, it should avoid leaving partially written configuration.
-
-Failure handling must preserve the previous valid state where practical.
+Where deployment replaces or generates files, it should avoid leaving partially written configuration. Failure handling must preserve the previous valid state where practical.
 
 ### 10.5 No implicit installation
 
-Deployment must not silently install or update unrelated applications.
+Deployment must not silently install or update unrelated applications. Software installation is outside this repository's scope.
 
-Any software installation capability requires a separately documented responsibility and explicit user authorization.
+---
 
 ## 11. Error Handling and Diagnostics
 
@@ -485,15 +456,13 @@ Diagnostics should:
 
 ### 11.3 Exit status
 
-Configuration components must not unexpectedly change the exit status of unrelated shell operations.
+Configuration components must not unexpectedly change the exit status of unrelated shell operations. Functions and scripts must preserve meaningful exit codes.
 
-Functions and scripts must preserve meaningful exit codes.
+---
 
 ## 12. Performance Contract
 
-Configuration initialization must minimize unnecessary work.
-
-The implementation should avoid:
+Configuration initialization must minimize unnecessary work. The implementation should avoid:
 
 - Repeated executable discovery.
 - Unnecessary external processes.
@@ -502,127 +471,14 @@ The implementation should avoid:
 - Unnecessary module loading.
 - Network-dependent initialization.
 
-Optional integrations should only initialize when their prerequisites are satisfied.
+Optional integrations should initialize only when their prerequisites are satisfied.
 
 Performance requirements must be measured in representative environments before numerical targets are established.
 
-## 13. Security Contract
-
-Shell configuration is executable code and must follow secure implementation practices.
-
-The following requirements apply:
-
-- Never execute untrusted remote scripts automatically.
-- Never install dependencies during normal shell startup.
-- Avoid unnecessary privilege escalation.
-- Never hardcode credentials or secrets.
-- Validate externally supplied inputs where relevant.
-- Handle user-controlled environment variables safely.
-- Avoid unsafe evaluation of untrusted data.
-- Keep deployment operations separate from runtime initialization.
-- Respect user configuration ownership.
-
-External executable availability does not establish trust.
-
-## 14. Validation Requirements
-
-Every configuration component must have appropriate validation coverage.
-
-### 14.1 Static validation
-
-Verify:
-
-- Native shell syntax.
-- Configuration formatting.
-- Naming conventions.
-- Module metadata.
-- Documentation requirements.
-
-### 14.2 Runtime validation
-
-Verify:
-
-- Correct initialization.
-- Expected environment changes.
-- Interactive and non-interactive behavior.
-- Module isolation.
-- Error handling.
-- Optional integration behavior.
-
-### 14.3 Regression validation
-
-Verify:
-
-- Existing environment preservation.
-- Native shell behavior.
-- `PATH` integrity.
-- Exit status preservation.
-- Startup performance.
-- Deployment idempotency where applicable.
-
-### 14.4 Platform validation
-
-Configuration must be tested against its declared shell and platform compatibility.
-
-Passing validation in one environment does not establish compatibility in another.
-
-## 15. Architectural Constraints
-
-The following constraints are mandatory:
-
-1. Each shell must use native configuration mechanisms.
-2. Shell-specific configuration must remain isolated.
-3. Configuration ownership must be explicit.
-4. Normal startup must not install, update, or download dependencies.
-5. Interactive-only functionality must not be loaded unnecessarily in non-interactive sessions.
-6. Environment changes must preserve existing user values unless an override is documented.
-7. `PATH` modifications must avoid duplicate entries and preserve existing paths.
-8. Core configuration must remain independent of optional integrations.
-9. Optional integrations must fail safely.
-10. External tool configuration must retain its designated owner.
-11. Deployment must remain separate from runtime initialization.
-12. Existing unmanaged user configuration must not be overwritten silently.
-13. Modules must have documented responsibilities and prerequisites.
-14. Configuration changes must have appropriate validation coverage.
-
-## 16. Future Configuration Decisions
-
-The following implementation details remain open until the relevant architecture decisions are finalized:
-
-- Repository directory structure.
-- Shell-specific entry point locations.
-- Module loading mechanisms.
-- Module naming conventions.
-- Structured module metadata format.
-- Configuration deployment interface.
-- Existing-file conflict resolution strategy.
-- Diagnostic and logging conventions.
-- Startup performance targets.
-- Cross-repository integration interfaces.
-
-These decisions must be documented before implementation depends on them.
-
-## 17. Acceptance Criteria
-
-This configuration contract is accepted when:
-
-- Configuration ownership categories are defined.
-- Native shell initialization requirements are documented.
-- Interactive and non-interactive behavior is distinguished.
-- Module metadata and dependency requirements are established.
-- Environment and `PATH` management rules are defined.
-- Optional integration requirements are explicit.
-- Function, alias, and command override behavior is governed.
-- Deployment safety and idempotency requirements are established.
-- Error handling and diagnostics are documented.
-- Security and performance constraints are defined.
-- Validation requirements cover individual components and integrations.
-- Outstanding implementation decisions are tracked.
-
 ---
 
-<div align="center">
+## 13. Security Contract
 
-HETFS LTD. — Code for a Brighter Future
+Shell configuration is executable code and must follow secure implementation practices:
 
-</div>
+- Never execute untrusted remote scripts autom
