@@ -2,142 +2,176 @@
 
 # HETFS Shell Config
 
-Cross-platform, modular shell configurations for Bash, Zsh, Fish, PowerShell, and Nushell.
+**Cross-platform, modular, shell-native configurations for Bash, Zsh, Fish, PowerShell 7+, and Nushell.**
+
+[![Status](https://img.shields.io/badge/status-initial%20development-yellow)]()
+[![Shells](https://img.shields.io/badge/shells-5-blue)]()
+[![Organization](https://img.shields.io/badge/organization-HETFS%20LTD.-black)]()
 
 </div>
 
 ---
 
-HETFS Shell Config provides a consistent, maintainable, and portable approach to managing shell configurations across supported operating systems and development environments.
+## Overview
 
-The project focuses on shell behavior, configuration, and usability while preserving each shell's native conventions and capabilities.
+HETFS Shell Config provides a consistent, maintainable, and portable approach to configuring the five supported shells across operating systems and development environments.
 
-## Project Status
+The project focuses exclusively on **shell configuration**, **shell behavior**, and **shell-native integrations**. Each shell retains its own syntax, startup lifecycle, conventions, and capabilities.
+
+The project follows a documentation-first development process. Architecture, configuration contracts, platform support, and validation requirements are established before implementation begins.
+
+## At a Glance
 
 | Field | Value |
 | --- | --- |
-| **Status** | Initial development |
-| **Repository** | [hetfs/shell-config](https://github.com/hetfs/shell-config) |
-| **Organization** | HETFS LTD. |
-
-The repository is currently being established. Architecture, configuration contracts, platform support, and validation requirements will be defined before implementation begins.
+| Status | Initial development |
+| Repository | `hetfs/shell-config` |
+| Organization | HETFS LTD. |
+| Document | README |
+| Version | 1.0 |
+| Last Updated | 2026-12-21 |
 
 ## Supported Shells
 
-The official project scope includes five shells:
+The official project scope includes exactly five shells. No additional shell is included without an explicit architectural decision.
 
 | Shell | Scope |
 | --- | --- |
-| **Bash** | Bash configuration and shell functionality |
-| **Zsh** | Zsh configuration and shell functionality |
-| **Fish** | Fish configuration and shell functionality |
-| **PowerShell** | PowerShell 7+ configuration and shell functionality |
-| **Nushell** | Nushell configuration and shell functionality |
+| [Bash](https://www.gnu.org/software/bash/) | Native Bash configuration and shell functionality |
+| [Zsh](https://www.zsh.org/) | Native Zsh configuration and shell functionality |
+| [Fish](https://fishshell.com/) | Native Fish configuration and shell functionality |
+| [PowerShell](https://github.com/PowerShell/PowerShell) | PowerShell 7+ configuration and shell functionality |
+| [Nushell](https://www.nushell.sh/) | Native Nushell configuration and shell functionality |
 
-Platform support will be documented and validated independently for each shell. Availability and behavior may differ across Linux, macOS, and Windows.
+Platform support is documented and validated independently for each shell. Availability and behavior may differ across Linux, macOS, and Windows.
 
-## Project Goals
+## Goals
 
-- **Cross-platform compatibility** — Support multiple operating systems without assuming identical environments.
+- **Cross-platform compatibility** — Support declared operating systems and environments without assuming identical behavior.
 - **Modular architecture** — Organize configurations into maintainable, independently understandable components.
-- **Native-first design** — Preserve shell-specific behavior instead of forcing every shell into a common configuration model.
-- **Explicit capability detection** — Detect available commands, features, and platform capabilities before using them.
-- **Minimal dependencies** — Avoid unnecessary external dependencies and installation requirements.
-- **Safe configuration** — Preserve existing shell behavior and avoid destructive changes.
-- **Reproducibility** — Make configuration deployment predictable and repeatable.
-- **Automated validation** — Test configuration syntax, behavior, and platform-specific requirements.
-- **Clear ownership** — Keep responsibilities separate from other HETFS repositories.
+- **Native-first design** — Preserve each shell's syntax, startup model, and native capabilities.
+- **Explicit capability detection** — Check required commands and features before using them.
+- **Minimal dependencies** — Avoid unnecessary external tools and runtime requirements.
+- **Safe configuration** — Preserve predictable shell behavior and avoid destructive operations.
+- **Reproducibility** — Make configuration behavior consistent and repeatable.
+- **Automated validation** — Test syntax, behavior, compatibility, and regression conditions.
+- **Clear scope** — Keep project responsibilities focused on the five supported shells.
 
-## Architectural Principles
+## Design Principles
 
 ### Shell-native configuration
 
-Each shell has its own syntax, startup behavior, conventions, and configuration capabilities.
-
-Shell Config will respect these differences. Shared functionality may follow common design principles, but shell-specific implementations will remain native to their respective environments.
+Each shell has its own syntax, startup behavior, conventions, and configuration capabilities. Shell Config respects these differences. Shared design principles may guide all five implementations, but shell-specific code remains native to its target shell.
 
 ### Modular organization
 
-Configurations should be organized around clear responsibilities rather than implemented as large, tightly coupled startup scripts.
-
-Modules should be independently maintainable and loaded only when their requirements are satisfied.
+Configuration is organized around clear responsibilities rather than large, tightly coupled startup scripts. Modules should be independently maintainable, have explicit prerequisites, and load only in appropriate execution contexts.
 
 ### Platform awareness
 
-Configuration behavior must account for operating system differences, executable availability, filesystem conventions, and environment variables.
-
-Platform-specific behavior must be explicit rather than assumed.
+Configuration behavior accounts for operating system differences, executable availability, filesystem conventions, and environment variables. Platform-specific behavior must be explicit rather than assumed.
 
 ### Safe startup
 
-Shell startup must remain predictable.
+Shell startup must remain predictable. Configuration loading must not silently install software, download dependencies, perform destructive operations, or modify unrelated user configuration.
 
-Configuration loading should not silently install software, download dependencies, perform destructive operations, or modify unrelated user configuration.
+### Validation before implementation
 
-### Validation before deployment
+Configuration changes must be validated against documented requirements. Automated checks should cover syntax, supported shell versions, startup behavior, and relevant platform compatibility.
 
-Configuration changes should be validated before they are considered ready for deployment.
+## Scope
 
-Automated checks should cover syntax, configuration contracts, supported shell versions, and relevant platform behavior.
+### In scope
 
-## Repository Boundaries
+HETFS Shell Config is responsible for:
 
-HETFS Shell Config is part of a broader ecosystem of independently maintained engineering projects.
+- Native configuration for Bash, Zsh, Fish, PowerShell 7+, and Nushell.
+- Shell startup and initialization behavior.
+- Shell-specific environment and `PATH` management.
+- Functions, aliases, abbreviations, and command behavior.
+- Shell options, key bindings, and completion integration.
+- Optional external-tool initialization at the shell boundary.
+- Platform and capability detection required by shell configuration.
+- Configuration validation, diagnostics, and regression tests.
 
-| Repository | Responsibility |
-| --- | --- |
-| **[shell-config](https://github.com/hetfs/shell-config)** | Cross-platform configurations for the five supported shells |
-| **[pwsh-config](https://github.com/hetfs/pwsh-config)** | Dedicated PowerShell 7+ profile configuration and management |
-| **[nvim-config](https://github.com/hetfs/nvim-config)** | Neovim configuration |
-| **[wezterm-config](https://github.com/hetfs/wezterm-config/blob/main/README.md)** | WezTerm terminal emulator configuration |
+### Out of scope
 
-These repositories should integrate through explicit interfaces rather than duplicate configuration ownership.
+The project does **not** manage:
 
-In particular:
+- General operating-system configuration.
+- Package management.
+- Application configuration.
+- Editor configuration.
+- Terminal emulator configuration.
 
-- [Shell Config](https://github.com/hetfs/shell-config) owns shell-specific configuration.
-- [pwsh-config](https://github.com/hetfs/pwsh-config) owns its dedicated PowerShell profile implementation.
-- [Neovim configuration](https://github.com/hetfs/nvim-config) remains independently maintained.
-- WezTerm configuration is maintained in [wezterm-config](https://github.com/hetfs/wezterm-config/blob/main/README.md).
-
-Terminal emulators, editors, and unrelated developer tools are outside this repository's ownership unless a future architectural decision explicitly establishes an integration boundary.
+External tools may be detected and integrated when available. Their installation, updates, and native configuration are outside the project's scope.
 
 ## Development Approach
 
 Development follows a documentation-first, milestone-based process.
 
-1. Establish project governance and contribution standards.
-2. Define the architecture and repository structure.
+1. Establish project conventions and contribution requirements.
+2. Define architecture and configuration contracts.
 3. Document supported shells, versions, and platforms.
-4. Define configuration loading and deployment contracts.
+4. Define startup, environment, and module behavior.
 5. Establish automated validation and regression testing.
 6. Implement shell configurations incrementally.
-7. Validate changes against the documented contracts.
+7. Validate implementation against documented requirements.
 
-Each milestone should have explicit acceptance criteria and validation requirements before the next milestone begins.
+Each milestone must have explicit acceptance criteria and validation requirements before the next milestone begins.
 
 ## Contributing
 
-Contributions should follow the project's documented architecture, configuration contracts, and coding standards.
+Contributions must follow the project's architecture, configuration contracts, and coding standards.
 
-Before introducing a new module or dependency, contributors should establish:
+Before introducing a module or external integration, contributors should establish:
 
-- Its responsibility and ownership.
+- Its responsibility and expected behavior.
 - The shells and platforms it supports.
-- Its runtime requirements.
-- Its failure behavior.
+- Its runtime and executable requirements.
+- Its startup and failure behavior.
+- Its security and performance implications.
 - Its validation and regression tests.
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for contribution guidelines as they are established.
+## Architecture Documentation
+
+The project's architecture is documented across the following documents:
+
+| Document | Description |
+| --- | --- |
+| [Architecture Overview](./docs/architecture/overview.md) | High-level architectural overview |
+| [Architecture](./docs/architecture/architecture.md) | System architecture and component model |
+| [Shell and Platform Support](./docs/architecture/shell-and-platform-support.md) | Shell compatibility and platform matrix |
+| [Configuration Contract](./docs/architecture/configuration-contract.md) | Configuration ownership and initialization rules |
+| [Repository Boundaries](./docs/architecture/repository-boundaries.md) | Cross-repository ownership and integration |
+| [Module Design](./docs/architecture/module-design.md) | Module structure, loading, and contracts |
+| [Startup Lifecycle](./docs/architecture/startup-lifecycle.md) | Shell-native startup sequences |
+| [External Tool Integration](./docs/architecture/external-tool-integration.md) | Optional external-tool integration model |
+
+## Related Projects
+
+Explore other projects within the HETFS engineering ecosystem:
+
+| Project | Description |
+| --- | --- |
+| [HETFS pwsh-config](https://github.com/hetfs/pwsh-config) | PowerShell configuration and shell environment management. |
+| [HETFS Neovim Config](https://github.com/hetfs/nvim-config) | Native-first Neovim configuration. |
+| [HETFS WezTerm Config](https://github.com/hetfs/wezterm-config) | WezTerm terminal emulator configuration. |
+| [HETFS Arch-Hyprland](https://github.com/hetfs/Arch-hyprland) | Arch Linux installation and Hyprland desktop environment setup. |
+| [HETFS Archdotfiles](https://github.com/hetfs/archdotfiles) | Arch Linux user dotfiles and development environment configurations managed with chezmoi. |
+
+These projects are independently maintained. Their inclusion here provides ecosystem discoverability and does not change the scope or responsibilities of HETFS Shell Config.
 
 ## License
 
-The project license will be documented when the repository's licensing decision is finalized.
+The project license will be documented when the licensing decision is finalized.
 
 ---
 
 <div align="center">
 
-**HETFS LTD. — Code for a Brighter Future**
+**Same workflow. Same muscle memory. Any OS.**
+
+HETFS LTD. — Code for a Brighter Future
 
 </div>
