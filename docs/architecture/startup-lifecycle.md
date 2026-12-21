@@ -1,24 +1,28 @@
+<div align="center">
+    
 # Startup Lifecycle
 
-**Project:** HETFS Shell Config
-**Document:** Startup Lifecycle
-**Status:** Proposed
-**Version:** 1.0
-**Last Updated:** 2026-12-21
+Predictable initialization. Native startup behavior. Safe execution.
+
+</div>Project: HETFS Shell Config
+Document: Startup Lifecycle
+Status: Proposed
+Version: 1.1
+Last Updated: 2026-12-21
 
 ---
 
-## 1. Purpose
+1. Purpose
 
 This document defines the startup lifecycle and initialization requirements for HETFS Shell Config.
 
 It describes how shell configuration is initialized across the five officially supported shells:
 
-- [Bash](https://www.gnu.org/software/bash/)
-- [Zsh](https://www.zsh.org/)
-- [Fish](https://fishshell.com/)
-- [PowerShell 7+](https://github.com/PowerShell/PowerShell)
-- [Nushell](https://www.nushell.sh/)
+- "Bash" (https://www.gnu.org/software/bash/)
+- "Zsh" (https://www.zsh.org/)
+- "Fish" (https://fishshell.com/)
+- "PowerShell 7+" (https://github.com/PowerShell/PowerShell)
+- "Nushell" (https://www.nushell.sh/)
 
 It establishes:
 
@@ -26,7 +30,7 @@ It establishes:
 - Login and interactive execution contexts.
 - Startup file loading order.
 - Configuration initialization boundaries.
-- Environment and `PATH` initialization.
+- Environment and "PATH" initialization.
 - Interactive feature initialization.
 - Non-interactive execution requirements.
 - Startup safety and performance requirements.
@@ -34,9 +38,9 @@ It establishes:
 
 The objective is to provide predictable shell initialization without interfering with native shell behavior, automation, or user-owned configuration.
 
-## 2. Startup Design Principles
+2. Startup Design Principles
 
-### 2.1 Preserve native startup behavior
+2.1 Preserve native startup behavior
 
 Each shell MUST use its native startup mechanism.
 
@@ -44,7 +48,7 @@ Shell Config MUST NOT force all supported shells to use an identical startup fil
 
 The implementation MUST respect the shell's native configuration paths, loading order, and execution context.
 
-### 2.2 Separate environment and interactive initialization
+2.2 Separate environment and interactive initialization
 
 Environment initialization and interactive configuration MUST be treated as separate responsibilities.
 
@@ -60,7 +64,7 @@ Interactive initialization includes features such as:
 
 Interactive features MUST NOT be initialized unnecessarily in non-interactive execution contexts.
 
-### 2.3 Minimize startup work
+2.3 Minimize startup work
 
 Startup MUST remain lightweight.
 
@@ -75,25 +79,25 @@ Configuration MUST avoid unnecessary:
 
 Optional integrations SHOULD be initialized only when their functionality is needed.
 
-### 2.4 Preserve user control
+2.4 Preserve user control
 
 Startup MUST NOT silently modify persistent user or system configuration.
 
 It MUST NOT install software, update applications, download dependencies, or overwrite user-owned files.
 
-### 2.5 Support independent execution
+2.5 Support independent execution
 
 Each supported shell MUST remain usable without requiring another shell's configuration to be initialized first.
 
 Shell Config MUST NOT depend on a specific terminal emulator or operating system installer.
 
-## 3. Execution Contexts
+3. Execution Contexts
 
 Shell startup behavior depends on how the shell is invoked.
 
 The following execution contexts MUST be considered.
 
-### 3.1 Login shell
+3.1 Login shell
 
 A login shell is generally started as part of a user login session.
 
@@ -108,7 +112,7 @@ Typical responsibilities include:
 
 Login behavior MUST be implemented using the target shell's native mechanisms.
 
-### 3.2 Interactive shell
+3.2 Interactive shell
 
 An interactive shell provides a command-line environment intended for direct user interaction.
 
@@ -123,7 +127,7 @@ Typical responsibilities include:
 
 Interactive initialization MUST be isolated from non-interactive execution.
 
-### 3.3 Non-interactive shell
+3.3 Non-interactive shell
 
 A non-interactive shell executes commands without providing a normal interactive command-line session.
 
@@ -140,7 +144,7 @@ Non-interactive startup MUST avoid unnecessary interactive configuration.
 
 It MUST NOT emit unexpected output that could interfere with scripts, pipelines, command substitution, or machine-readable output.
 
-### 3.4 Login and interactive are independent properties
+3.4 Login and interactive are independent properties
 
 Login and interactive are not interchangeable.
 
@@ -155,11 +159,10 @@ Not every shell uses these classifications in exactly the same way.
 
 The implementation MUST use native shell checks rather than assuming that one startup condition implies another.
 
-## 4. Logical Startup Lifecycle
+4. Logical Startup Lifecycle
 
 The following sequence defines the logical lifecycle for Shell Config.
 
-```mermaid
 flowchart TD
     A["Shell process starts"] --> B["Native startup processing"]
     B --> C["Detect execution context"]
@@ -173,27 +176,25 @@ flowchart TD
     I --> K["Complete initialization"]
     J --> K
     K --> L["Shell ready for execution"]
-```
 
 This is a logical architecture, not a shared loader implementation.
 
 Each shell MUST preserve its native startup sequence, including shell-specific processing that occurs before or after user configuration files.
 
-### 4.1 Startup stages
+4.1 Startup stages
 
-| Stage | Responsibility |
-| --- | --- |
-| Process initialization | Shell starts and processes invocation options |
-| Native startup | Shell reads applicable system and user startup files |
-| Context detection | Determine login, interactive, and platform conditions |
-| Environment initialization | Configure required session variables |
-| `PATH` initialization | Configure executable search paths |
-| Core initialization | Load essential shell functionality |
-| Interactive initialization | Load user-facing interactive features |
-| Optional integrations | Initialize available external tools |
-| Completion | Shell becomes ready for commands |
+Stage| Responsibility
+Process initialization| Shell starts and processes invocation options
+Native startup| Shell reads applicable system and user startup files
+Context detection| Determine login, interactive, and platform conditions
+Environment initialization| Configure required session variables
+"PATH" initialization| Configure executable search paths
+Core initialization| Load essential shell functionality
+Interactive initialization| Load user-facing interactive features
+Optional integrations| Initialize available external tools
+Completion| Shell becomes ready for commands
 
-### 4.2 Initialization order
+4.2 Initialization order
 
 The implementation MUST document the actual loading order for each shell.
 
@@ -201,63 +202,62 @@ Modules MUST NOT rely on accidental ordering or undocumented side effects.
 
 An optional module MUST NOT be allowed to prevent unrelated configuration from loading.
 
-## 5. Bash Startup Lifecycle
+5. Bash Startup Lifecycle
 
 Bash uses different startup files depending on whether it is interactive, a login shell, or non-interactive.
 
-### 5.1 Native startup files
+5.1 Native startup files
 
-| File | Responsibility |
-| --- | --- |
-| `/etc/profile` | System-wide login initialization |
-| `~/.bash_profile` | User login initialization |
-| `~/.bash_login` | Alternative user login initialization |
-| `~/.profile` | Alternative user login initialization |
-| `~/.bashrc` | Interactive non-login initialization |
-| `~/.bash_logout` | Login-shell exit initialization |
-| `BASH_ENV` | Startup file selected for non-interactive Bash execution |
+File| Responsibility
+"/etc/profile"| System-wide login initialization
+"~/.bash_profile"| User login initialization
+"~/.bash_login"| Alternative user login initialization
+"~/.profile"| Alternative user login initialization
+"~/.bashrc"| Interactive non-login initialization
+"~/.bash_logout"| Login-shell exit initialization
+"BASH_ENV"| Startup file selected for non-interactive Bash execution
 
 For login shells, Bash reads the first available and readable file from:
 
-- `~/.bash_profile`
-- `~/.bash_login`
-- `~/.profile`
+- "~/.bash_profile"
+- "~/.bash_login"
+- "~/.profile"
 
 It does not automatically read all three.
 
-An interactive non-login Bash shell reads `~/.bashrc`.
+An interactive non-login Bash shell reads "~/.bashrc".
 
-### 5.2 Login interactive startup
+5.2 Login interactive startup
 
 The normal login sequence is:
 
-1. Read `/etc/profile`, if available.
+1. Read "/etc/profile", if available.
 2. Read the first available user login file.
 3. Execute any configuration explicitly sourced by those files.
 4. Initialize the interactive session.
 
-A user login file commonly sources `~/.bashrc` to share interactive configuration between login and non-login shells.
+A user login file commonly sources "~/.bashrc" to share interactive configuration between login and non-login shells.
 
 Shell Config MUST NOT assume that this relationship already exists.
 
 Any integration with a user login file MUST respect its existing contents and ownership.
 
-### 5.3 Interactive non-login startup
+5.3 Interactive non-login startup
 
 The normal sequence is:
 
 1. Bash starts.
-2. Bash reads `~/.bashrc`, if available.
+2. Bash reads "~/.bashrc", if available.
 3. The configuration initializes interactive behavior.
 4. Bash presents its command prompt.
 
 Interactive configuration SHOULD be placed behind the native startup boundary that is appropriate for this execution context.
 
-### 5.4 Non-interactive startup
+5.4 Non-interactive startup
 
-Non-interactive Bash normally does not read `~/.bashrc`.
+Non-interactive Bash normally does not read "~/.bashrc".
 
-However, it may read the file specified by `BASH_ENV`.
+However, it may read the file specified by "BASH_ENV".
 
 Bash also has special startup behavior for certain remote-shell invocations.
 
@@ -265,84 +265,82 @@ Shell Config MUST NOT assume that every non-interactive Bash process skips all s
 
 The implementation MUST account for:
 
-- `BASH_ENV`.
+- "BASH_ENV".
 - Login invocation options.
 - Remote-shell startup behavior.
 - POSIX compatibility mode.
-- Invocation as `sh`.
+- Invocation as "sh".
 
 The default Shell Config behavior MUST avoid adding expensive interactive initialization to these execution paths.
 
-### 5.5 Recommended Bash responsibilities
+5.5 Recommended Bash responsibilities
 
-| Startup boundary | Shell Config responsibility |
-| --- | --- |
-| Login configuration | Login-specific environment behavior, where explicitly integrated |
-| Interactive configuration | Functions, aliases, completion, prompt, and interactive integrations |
-| Non-interactive configuration | Only explicitly required lightweight behavior |
-| Logout configuration | No default responsibility |
+Startup boundary| Shell Config responsibility
+Login configuration| Login-specific environment behavior, where explicitly integrated
+Interactive configuration| Functions, aliases, completion, prompt, and interactive integrations
+Non-interactive configuration| Only explicitly required lightweight behavior
+Logout configuration| No default responsibility
 
 Bash startup implementation MUST preserve existing user login configuration and avoid assuming ownership of system-wide startup files.
 
-Reference: [GNU Bash Reference Manual — Startup Files](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html)
+Reference: "GNU Bash Reference Manual — Startup Files" (https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html)
 
-## 6. Zsh Startup Lifecycle
+6. Zsh Startup Lifecycle
 
 Zsh has a distinct startup sequence with separate files for environment, login, interactive, and login-completion initialization.
 
-### 6.1 Native startup files
+6.1 Native startup files
 
-| File | Responsibility |
-| --- | --- |
-| `/etc/zshenv` | System-wide environment initialization |
-| `$ZDOTDIR/.zshenv` | User environment initialization |
-| `/etc/zprofile` | System-wide login initialization |
-| `$ZDOTDIR/.zprofile` | User login initialization |
-| `/etc/zshrc` | System-wide interactive initialization |
-| `$ZDOTDIR/.zshrc` | User interactive initialization |
-| `/etc/zlogin` | System-wide post-interactive login initialization |
-| `$ZDOTDIR/.zlogin` | User post-interactive login initialization |
-| `$ZDOTDIR/.zlogout` | User login-shell logout initialization |
-| `/etc/zlogout` | System-wide login-shell logout initialization |
+File| Responsibility
+"/etc/zshenv"| System-wide environment initialization
+"$ZDOTDIR/.zshenv"| User environment initialization
+"/etc/zprofile"| System-wide login initialization
+"$ZDOTDIR/.zprofile"| User login initialization
+"/etc/zshrc"| System-wide interactive initialization
+"$ZDOTDIR/.zshrc"| User interactive initialization
+"/etc/zlogin"| System-wide post-interactive login initialization
+"$ZDOTDIR/.zlogin"| User post-interactive login initialization
+"$ZDOTDIR/.zlogout"| User login-shell logout initialization
+"/etc/zlogout"| System-wide login-shell logout initialization
 
-`$ZDOTDIR` determines the directory used for user Zsh startup files. If it is not configured, Zsh normally uses the user's home directory.
+"$ZDOTDIR" determines the directory used for user Zsh startup files. If it is not configured, Zsh normally uses the user's home directory.
 
-### 6.2 Startup sequence
+6.2 Startup sequence
 
 Zsh processes the applicable startup files in this order:
 
-1. `/etc/zshenv`
-2. `$ZDOTDIR/.zshenv`
-3. `/etc/zprofile`, for login shells
-4. `$ZDOTDIR/.zprofile`, for login shells
-5. `/etc/zshrc`, for interactive shells
-6. `$ZDOTDIR/.zshrc`, for interactive shells
-7. `/etc/zlogin`, for login shells
-8. `$ZDOTDIR/.zlogin`, for login shells
+1. "/etc/zshenv"
+2. "$ZDOTDIR/.zshenv"
+3. "/etc/zprofile", for login shells
+4. "$ZDOTDIR/.zprofile", for login shells
+5. "/etc/zshrc", for interactive shells
+6. "$ZDOTDIR/.zshrc", for interactive shells
+7. "/etc/zlogin", for login shells
+8. "$ZDOTDIR/.zlogin", for login shells
 
 The logout files are processed when a login shell exits.
 
-### 6.3 Environment initialization
+6.3 Environment initialization
 
-`.zshenv` is processed for normal Zsh invocations, including non-interactive shells.
+".zshenv" is processed for normal Zsh invocations, including non-interactive shells.
 
 It MUST remain lightweight.
 
-Shell Config MUST NOT place prompt initialization, interactive key bindings, or expensive external integrations in `.zshenv`.
+Shell Config MUST NOT place prompt initialization, interactive key bindings, or expensive external integrations in ".zshenv".
 
 Only essential environment configuration should be considered for this startup boundary.
 
-### 6.4 Login initialization
+6.4 Login initialization
 
-`.zprofile` is the appropriate user-level boundary for login-specific configuration.
+".zprofile" is the appropriate user-level boundary for login-specific configuration.
 
 Shell Config MAY use this boundary for explicitly approved login environment behavior.
 
-It MUST NOT assume that `.zprofile` runs for every Zsh session.
+It MUST NOT assume that ".zprofile" runs for every Zsh session.
 
-### 6.5 Interactive initialization
+6.5 Interactive initialization
 
-`.zshrc` is the appropriate user-level boundary for interactive configuration.
+".zshrc" is the appropriate user-level boundary for interactive configuration.
 
 It MAY initialize:
 
@@ -353,49 +351,47 @@ It MAY initialize:
 - Interactive search integrations.
 - User-facing functions and aliases.
 
-### 6.6 Post-login initialization
+6.6 Post-login initialization
 
-`.zlogin` runs after the interactive startup file in login shells.
+".zlogin" runs after the interactive startup file in login shells.
 
-It MUST NOT be treated as a replacement for `.zshrc`.
+It MUST NOT be treated as a replacement for ".zshrc".
 
-Shell Config SHOULD avoid using `.zlogin` for normal interactive features.
+Shell Config SHOULD avoid using ".zlogin" for normal interactive features.
 
-### 6.7 Recommended Zsh responsibilities
+6.7 Recommended Zsh responsibilities
 
-| Startup boundary | Shell Config responsibility |
-| --- | --- |
-| `.zshenv` | Minimal environment configuration |
-| `.zprofile` | Login-specific environment behavior |
-| `.zshrc` | Interactive shell configuration |
-| `.zlogin` | No default responsibility |
-| `.zlogout` | No default responsibility |
+Startup boundary| Shell Config responsibility
+".zshenv"| Minimal environment configuration
+".zprofile"| Login-specific environment behavior
+".zshrc"| Interactive shell configuration
+".zlogin"| No default responsibility
+".zlogout"| No default responsibility
 
-The `RCS` and `GLOBAL_RCS` options can affect startup file processing. Shell Config MUST NOT modify these options without a documented requirement.
+The "RCS" and "GLOBAL_RCS" options can affect startup file processing. Shell Config MUST NOT modify these options without a documented requirement.
 
-Reference: [Zsh Manual — Startup/Shutdown Files](https://zsh.sourceforge.io/Doc/Release/Files.html)
+Reference: "Zsh Manual — Startup/Shutdown Files" (https://zsh.sourceforge.io/Doc/Release/Files.html)
 
-## 7. Fish Startup Lifecycle
+7. Fish Startup Lifecycle
 
 Fish uses a different configuration model from Bash and Zsh.
 
 Its configuration files are processed on every shell startup, regardless of whether the shell is interactive or a login shell.
 
-### 7.1 Native startup locations
+7.1 Native startup locations
 
-| Location | Responsibility |
-| --- | --- |
-| System configuration directory | System-wide configuration |
-| Vendor configuration directory | Application and package-manager integrations |
-| `~/.config/fish/conf.d/` | User configuration snippets |
-| `~/.config/fish/config.fish` | Main user configuration |
-| `~/.config/fish/functions/` | Autoloadable user functions |
+Location| Responsibility
+System configuration directory| System-wide configuration
+Vendor configuration directory| Application and package-manager integrations
+"~/.config/fish/conf.d/"| User configuration snippets
+"~/.config/fish/config.fish"| Main user configuration
+"~/.config/fish/functions/"| Autoloadable user functions
 
-The configuration directory can be affected by `XDG_CONFIG_HOME`.
+The configuration directory can be affected by "XDG_CONFIG_HOME".
 
 The exact system and vendor configuration locations can vary by platform and installation.
 
-### 7.2 Startup sequence
+7.2 Startup sequence
 
 Fish processes applicable configuration snippets before the main user configuration file.
 
@@ -403,22 +399,20 @@ The general sequence includes:
 
 1. System configuration.
 2. Vendor configuration snippets.
-3. User configuration snippets in `conf.d/`.
-4. User `config.fish`.
+3. User configuration snippets in "conf.d/".
+4. User "config.fish".
 5. Function autoloading when functions are invoked.
 
 Configuration snippets are processed in filename order within their respective directories.
 
 The main user configuration file is processed after the snippets, allowing user configuration to override earlier settings.
 
-### 7.3 Interactive initialization
+7.3 Interactive initialization
 
 Fish provides native context checks:
 
-```fish
 status --is-interactive
 status --is-login
-```
 
 Interactive-only configuration MUST use the appropriate check.
 
@@ -429,13 +423,13 @@ Examples include:
 - Command-line widgets.
 - Interactive search integrations.
 
-### 7.4 Login initialization
+7.4 Login initialization
 
-Login-specific configuration MUST use `status --is-login`.
+Login-specific configuration MUST use "status --is-login".
 
 Shell Config MUST NOT assume that every Fish shell is a login shell.
 
-### 7.5 Non-interactive initialization
+7.5 Non-interactive initialization
 
 Because Fish processes configuration files in non-interactive contexts, configuration MUST explicitly separate interactive behavior.
 
@@ -447,7 +441,7 @@ Non-interactive initialization MUST avoid:
 - Unnecessary output.
 - Expensive interactive integrations.
 
-### 7.6 Function autoloading
+7.6 Function autoloading
 
 Fish supports function autoloading from configured function directories.
 
@@ -455,47 +449,45 @@ Shell Config SHOULD use native function autoloading where it improves startup pe
 
 It MUST avoid loading every optional function eagerly when native autoloading provides a more efficient approach.
 
-### 7.7 Recommended Fish responsibilities
+7.7 Recommended Fish responsibilities
 
-| Startup boundary | Shell Config responsibility |
-| --- | --- |
-| System and vendor configuration | No ownership by default |
-| `conf.d/` | Small, clearly scoped startup snippets where explicitly deployed |
-| `config.fish` | Main user configuration integration |
-| `functions/` | Autoloadable shell functions |
-| Interactive context | Prompt, key bindings, and interactive integrations |
-| Login context | Explicit login-specific behavior |
+Startup boundary| Shell Config responsibility
+System and vendor configuration| No ownership by default
+"conf.d/"| Small, clearly scoped startup snippets where explicitly deployed
+"config.fish"| Main user configuration integration
+"functions/"| Autoloadable shell functions
+Interactive context| Prompt, key bindings, and interactive integrations
+Login context| Explicit login-specific behavior
 
 Shell Config MUST NOT assume ownership of system-wide Fish configuration or vendor directories.
 
-Reference: [Fish Documentation — Configuration Files](https://fishshell.com/docs/current/language.html#configuration)
+Reference: "Fish Documentation — Configuration Files" (https://fishshell.com/docs/current/language.html#configuration)
 
-## 8. PowerShell 7+ Startup Lifecycle
+8. PowerShell 7+ Startup Lifecycle
 
 PowerShell uses profile scripts to initialize user and host-specific environments.
 
-PowerShell Profile management belongs to the dedicated `powershell-profile` repository.
+PowerShell profile management belongs to the dedicated "pwsh-config" project.
 
 Shell Config MUST respect that ownership boundary.
 
-### 8.1 Native profile locations
+8.1 Native profile locations
 
 PowerShell supports four standard profile scopes.
 
-| Profile | Scope |
-| --- | --- |
-| `$PROFILE.AllUsersAllHosts` | All users and all hosts |
-| `$PROFILE.AllUsersCurrentHost` | All users and current host |
-| `$PROFILE.CurrentUserAllHosts` | Current user and all hosts |
-| `$PROFILE.CurrentUserCurrentHost` | Current user and current host |
+Profile| Scope
+"$PROFILE.AllUsersAllHosts"| All users and all hosts
+"$PROFILE.AllUsersCurrentHost"| All users and current host
+"$PROFILE.CurrentUserAllHosts"| Current user and all hosts
+"$PROFILE.CurrentUserCurrentHost"| Current user and current host
 
 The actual paths depend on the operating system and PowerShell installation.
 
 Host applications may also provide additional host-specific profiles.
 
-The `$PROFILE` automatic variable exposes the profile paths for the current session.
+The "$PROFILE" automatic variable exposes the profile paths for the current session.
 
-### 8.2 Startup sequence
+8.2 Startup sequence
 
 PowerShell executes applicable profiles in this order:
 
@@ -506,9 +498,9 @@ PowerShell executes applicable profiles in this order:
 
 The final profile provides the last opportunity to apply session-specific settings.
 
-### 8.3 Profile ownership
+8.3 Profile ownership
 
-The `powershell-profile` repository owns dedicated profile management.
+The "pwsh-config" project owns dedicated PowerShell profile management.
 
 Shell Config MUST NOT:
 
@@ -518,15 +510,15 @@ Shell Config MUST NOT:
 - Override profile ownership.
 - Introduce undocumented profile loading behavior.
 
-Any integration MUST follow an explicitly documented contract between the two repositories.
+Any integration MUST follow an explicitly documented contract.
 
-### 8.4 Interactive and non-interactive execution
+8.4 Interactive and non-interactive execution
 
 PowerShell profiles are normally processed during session startup unless profile loading is disabled.
 
-The `-NoProfile` parameter prevents profile execution.
+The "-NoProfile" parameter prevents profile execution.
 
-The `-NonInteractive` parameter changes how PowerShell handles interactive prompts. It does not, by itself, establish a universal guarantee that profile scripts will not run.
+The "-NonInteractive" parameter changes how PowerShell handles interactive prompts. It does not, by itself, guarantee that profile scripts will not run.
 
 Therefore, profile code MUST NOT assume that every PowerShell process provides an interactive terminal.
 
@@ -540,7 +532,7 @@ These checks must account for:
 - Remote execution.
 - Automation requirements.
 
-### 8.5 Remote sessions
+8.5 Remote sessions
 
 Remote PowerShell sessions require additional care.
 
@@ -548,7 +540,7 @@ Profile behavior can differ depending on how the remote session is created and w
 
 Configuration MUST NOT assume that a local interactive profile is available or appropriate in every remote session.
 
-### 8.6 Execution policy
+8.6 Execution policy
 
 PowerShell execution policy can affect whether profile scripts execute.
 
@@ -556,602 +548,502 @@ Shell Config MUST NOT silently change the user's execution policy during startup
 
 Execution policy configuration and profile deployment MUST remain separate responsibilities.
 
-### 8.7 Recommended PowerShell responsibilities
+8.7 Recommended PowerShell responsibilities
 
-| Startup boundary | Shell Config responsibility |
-| --- | --- |
-| All Users profiles | No ownership |
-| Current User profiles | No ownership of profile lifecycle |
-| Host-specific profiles | No ownership |
-| Session-level shell behavior | Integration through an approved contract |
-| Interactive features | Conditional initialization through the approved PowerShell integration |
-| Non-interactive execution | Avoid terminal-dependent behavior |
+Startup boundary| Shell Config responsibility
+All Users profiles| No ownership
+Current User profiles| No ownership of profile lifecycle
+Host-specific profiles| No ownership
+Session-level shell behavior| Integration through an approved contract
+Interactive features| Conditional initialization through the approved integration
+Non-interactive execution| Avoid terminal-dependent behavior
 
-Reference: [Microsoft Learn — about_Profiles](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles)
+Reference: "Microsoft Learn — about_Profiles" (https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles)
 
-## 9. Nushell Startup Lifecycle
+9. Nushell Startup Lifecycle
 
 Nushell uses dedicated environment, configuration, and login files.
 
 It also supports vendor and user autoload directories.
 
-### 9.1 Native startup files
+9.1 Native startup files
 
-| File or location | Responsibility |
-| --- | --- |
-| `env.nu` | Environment initialization |
-| `config.nu` | General shell configuration |
-| `login.nu` | Login-specific initialization |
-| Vendor autoload directories | Application and package-manager configuration |
-| User autoload directory | User configuration snippets |
+File or location| Responsibility
+"env.nu"| Environment initialization
+"config.nu"| General shell configuration
+"login.nu"| Login-specific initialization
+Vendor autoload directories| Application and package-manager configuration
+User autoload directories| User-defined modules, commands, and configuration
 
-The default configuration directory is platform-dependent and can be influenced by environment variables and command-line options.
+Nushell resolves its configuration paths through its native configuration directory and environment settings.
 
-Nushell exposes configuration paths through its `$nu` record.
+The exact paths can vary by operating system and installation.
 
-### 9.2 Startup sequence
+9.2 Startup sequence
 
-The general configuration sequence is:
+Nushell processes its environment and configuration files during startup.
 
-1. Initialize Nushell defaults and runtime state.
-2. Load the internal default environment configuration.
-3. Load the user's `env.nu`.
-4. Load the internal default configuration.
-5. Load the user's `config.nu`.
-6. Load `login.nu` when running as a login shell.
-7. Load vendor autoload files.
-8. Load user autoload files.
-9. Initialize the interactive command-line environment when applicable.
+The general sequence is:
 
-The exact runtime sequence depends on the invocation mode and command-line options.
+1. Initialize the Nushell process.
+2. Resolve the configuration directory and startup paths.
+3. Load applicable environment configuration from "env.nu".
+4. Load applicable configuration from "config.nu".
+5. Load login-specific configuration when login startup applies.
+6. Make autoloadable modules and commands available.
+7. Complete shell initialization.
 
-### 9.3 Environment initialization
+The exact loading behavior depends on invocation options and the Nushell version.
 
-`env.nu` is the native environment initialization file.
+Shell Config MUST follow the native startup behavior of the supported Nushell release rather than assuming that all configuration files are loaded in every execution context.
 
-It MUST be treated as an early startup boundary.
+9.3 Environment initialization
 
-Environment configuration SHOULD remain focused on values required by the Nushell session.
+"env.nu" is the primary boundary for environment configuration.
 
-Shell Config MUST avoid placing prompt rendering and unnecessary interactive integrations in this stage.
+It MAY define:
 
-### 9.4 General configuration
+- Environment variables.
+- Executable search paths.
+- Platform-specific environment settings.
+- Session-level environment behavior.
 
-`config.nu` is the main configuration entry point.
+Environment configuration MUST remain lightweight and MUST preserve existing user values unless an override is documented.
 
-It MAY:
+9.4 General configuration
 
-- Configure `$env.config`.
-- Define custom commands.
-- Import modules.
-- Configure interactive behavior conditionally.
-- Initialize supported shell integrations.
+"config.nu" is the primary boundary for general Nushell behavior.
 
-The implementation MUST distinguish general configuration from behavior that requires an interactive command-line session.
+It MAY define:
 
-### 9.5 Login initialization
+- Commands and aliases.
+- Custom key bindings.
+- Completion behavior.
+- Prompt configuration.
+- Interactive integrations.
+- Shell options.
 
-`login.nu` runs for login shells.
+Interactive-only behavior MUST use appropriate native context checks.
 
-Shell Config MAY use it for explicitly approved login-specific behavior.
+9.5 Login initialization
 
-It MUST NOT assume that every Nushell process runs as a login shell.
+"login.nu" provides a dedicated login initialization boundary.
 
-### 9.6 Autoload directories
+Shell Config MAY use it for explicitly required login-specific behavior.
 
-Nushell supports vendor and user autoload directories.
+It MUST NOT assume that every Nushell invocation is a login session.
 
-These directories provide a native mechanism for loading modular configuration files.
+9.6 Autoload directories
 
-Shell Config SHOULD use native autoloading when appropriate.
+Nushell supports autoload directories for user and vendor configuration.
 
-It MUST account for file ordering and avoid ambiguous module dependencies.
+Shell Config SHOULD use native autoload mechanisms where they provide clear module separation and reduce unnecessary startup work.
 
-### 9.7 Command-line invocation modes
+Autoloaded components MUST have documented responsibilities and MUST NOT introduce unexpected behavior when invoked.
 
-Nushell provides different invocation options, including:
+9.7 Non-interactive execution
 
-- `--login`
-- `--interactive`
-- `--commands`
-- `--execute`
-- Script-file execution
+Non-interactive Nushell execution MUST remain suitable for scripts and automation.
 
-These options affect startup and configuration processing.
+Configuration MUST avoid:
 
-In particular, command execution and script-file invocation do not necessarily load configuration files in the same way as an ordinary interactive session.
+- Prompt rendering.
+- Terminal-dependent commands.
+- Unnecessary interactive output.
+- Interactive-only key bindings.
+- Expensive optional integrations.
 
-Shell Config MUST test the supported invocation modes explicitly.
+Environment initialization required by scripts MUST remain separate from interactive behavior.
 
-### 9.8 Recommended Nushell responsibilities
+9.8 Recommended Nushell responsibilities
 
-| Startup boundary | Shell Config responsibility |
-| --- | --- |
-| `env.nu` | Essential environment initialization |
-| `config.nu` | General configuration and conditional module loading |
-| `login.nu` | Explicit login-specific behavior |
-| Vendor autoload | No ownership by default |
-| User autoload | Modular configuration where explicitly deployed |
-| Interactive command line | Prompt and interactive enhancements |
+Startup boundary| Shell Config responsibility
+"env.nu"| Required environment initialization
+"config.nu"| General shell configuration
+"login.nu"| Explicit login-specific behavior
+User autoload directories| Modular user-level configuration
+Vendor autoload directories| No ownership by default
+Interactive context| Prompt, key bindings, and interactive integrations
 
-Reference: [Nushell Documentation — Configuration](https://www.nushell.sh/book/configuration.html)
+Shell Config MUST NOT assume ownership of system-wide or vendor-managed Nushell configuration.
 
-## 10. Cross-Shell Startup Comparison
+Reference: "Nushell Documentation" (https://www.nushell.sh/book/)
 
-The following table summarizes the main startup boundaries.
+10. Environment and PATH Initialization
 
-| Shell | Environment boundary | Interactive boundary | Login boundary |
-| --- | --- | --- | --- |
-| Bash | Login files or explicitly selected environment initialization | `~/.bashrc` | `~/.bash_profile`, `~/.bash_login`, or `~/.profile` |
-| Zsh | `.zshenv` | `.zshrc` | `.zprofile` and `.zlogin` |
-| Fish | `conf.d/` and `config.fish`, with context checks | `status --is-interactive` | `status --is-login` |
-| PowerShell | Approved profile integration | Explicit host and execution-context checks | No separate standard login profile |
-| Nushell | `env.nu` | Conditional logic in `config.nu` and autoloaded modules | `login.nu` |
+Environment initialization establishes the variables and executable search paths required by the shell configuration.
 
-These files do not provide identical execution semantics.
+10.1 Environment variables
 
-Shell Config MUST implement each boundary according to its native runtime.
+Environment initialization MUST:
 
-## 11. Environment Initialization
+- Preserve existing values unless an explicit override is documented.
+- Avoid unnecessary variable creation.
+- Use platform-appropriate values.
+- Avoid conflicting assignments.
+- Document variables introduced by the project.
+- Avoid exposing credentials or sensitive information.
 
-Environment initialization MUST be separated from interactive configuration.
+Environment changes MUST remain scoped to the current shell process and its child processes unless an explicitly documented deployment mechanism establishes otherwise.
 
-### 11.1 Environment variables
+10.2 PATH management
 
-Environment initialization MAY configure:
-
-- User-level executable paths.
-- Application environment variables.
-- Shell-specific environment settings.
-- Platform-specific session values.
-- Development environment variables explicitly assigned to Shell Config.
+"PATH" modifications MUST be safe and predictable.
 
 The implementation MUST:
 
-- Preserve existing user values unless an explicit override policy exists.
-- Avoid exposing secrets.
-- Use platform-appropriate path handling.
-- Avoid persistent system modifications.
-- Avoid assuming that a particular package manager installed an application.
-
-### 11.2 PATH initialization
-
-`PATH` configuration MUST be deterministic and idempotent.
-
-The implementation SHOULD:
-
 - Preserve existing entries.
 - Avoid duplicate entries.
-- Check directories when appropriate.
-- Use native path manipulation mechanisms.
-- Avoid hardcoded machine-specific locations.
-- Respect the platform's path conventions.
+- Respect platform-specific path separators.
+- Avoid hardcoded user-specific directories.
+- Check directory availability where appropriate.
+- Avoid unnecessary filesystem operations.
 
-`PATH` initialization MUST NOT perform package discovery or installation.
+The implementation MUST NOT silently remove user-defined entries.
 
-### 11.3 Parent process environment
+10.3 Shell-specific environment behavior
 
-Environment variables inherited from the parent process MUST be treated as existing user or system state.
+Environment variable and path handling MUST use the native mechanisms of each supported shell.
 
-Shell Config MUST NOT overwrite inherited values without a documented reason.
+The project MUST NOT assume that environment variables, path lists, or assignment syntax are identical across shells.
 
-### 11.4 Environment ownership
+10.4 Initialization boundaries
 
-Shell Config may initialize the current shell session.
+Environment initialization MUST occur at the earliest appropriate native startup boundary without introducing unnecessary work into non-interactive execution.
 
-It MUST NOT become the source of truth for application configuration or system-wide environment management owned by other HETFS repositories.
+Interactive configuration MUST NOT be required to establish environment values needed by scripts or automation.
 
-## 12. Interactive Initialization
+11. Interactive Initialization
 
-Interactive initialization MUST occur only when the shell supports the required behavior.
+Interactive initialization provides functionality intended for direct user interaction.
 
-### 12.1 Prompt
+11.1 Prompt initialization
 
-Prompt initialization MUST be isolated from core environment setup.
+Prompt initialization MUST:
 
-It SHOULD:
+- Run only in appropriate interactive contexts.
+- Detect executable availability.
+- Avoid assuming a specific terminal emulator.
+- Preserve documented user preferences.
+- Fail safely when the prompt engine is unavailable.
 
-- Detect available prompt providers.
-- Avoid competing prompt implementations.
-- Preserve a usable fallback.
-- Avoid expensive startup operations.
-- Respect existing prompt ownership.
+11.2 Completion
 
-### 12.2 Completion
+Completion configuration MUST use the native completion system of the target shell.
 
-Completion initialization MUST use native shell completion mechanisms.
+Optional completion enhancements MUST NOT prevent the shell's normal completion behavior from working.
 
-It SHOULD be conditional on the required application or completion provider.
+11.3 Key bindings
 
-A missing optional provider MUST NOT break shell startup.
+Key bindings MUST respect native shell behavior.
 
-### 12.3 Key bindings
+Configuration MUST avoid unnecessary conflicts with existing bindings.
 
-Interactive key bindings MUST only be configured when the shell provides the required interactive input facilities.
+11.4 Interactive integrations
 
-They MUST NOT interfere with non-interactive command execution.
+Interactive integrations MAY include:
 
-### 12.4 Interactive applications
+- Fuzzy finding.
+- Directory navigation.
+- Command history enhancements.
+- Terminal-aware utilities.
+- Interactive search tools.
 
-Applications that require terminal input or interactive rendering MUST be initialized only in suitable interactive contexts.
+Each integration MUST verify its prerequisites before initialization.
 
-Examples include interactive search, navigation, and terminal-based development tools.
+A failure in one integration MUST NOT prevent unrelated interactive functionality from loading.
 
-## 13. Startup Safety Requirements
+11.5 Terminal compatibility
 
-Startup is a critical execution boundary.
+Interactive configuration MUST NOT assume that all terminals support identical capabilities.
 
-The following requirements are mandatory.
+Terminal-specific behavior MUST be detected or explicitly documented.
 
-### 13.1 No installation
+12. Optional Integration Initialization
 
-Shell startup MUST NOT:
+External tools are optional integration targets.
 
-- Install packages.
+Their installation, updates, and native configuration management remain outside the scope of Shell Config.
+
+12.1 Integration discovery
+
+Before initializing an integration, configuration MUST verify that the required executable is available.
+
+Detection MUST:
+
+- Use native shell discovery mechanisms.
+- Avoid hardcoded installation paths.
+- Account for platform differences.
+- Handle missing executables safely.
+- Avoid repeated expensive discovery operations.
+
+12.2 Initialization behavior
+
+Each integration MUST define:
+
+- Required executable.
+- Supported shells.
+- Supported platforms.
+- Required version or capability.
+- Native initialization mechanism.
+- Interactive or non-interactive requirements.
+- Failure behavior.
+- Validation requirements.
+
+12.3 Missing integrations
+
+When an optional tool is unavailable:
+
+- Skip its initialization.
+- Preserve normal shell functionality.
+- Avoid automatic installation.
+- Avoid unnecessary error output.
+
+12.4 Integration isolation
+
+Each integration MUST operate independently.
+
+A failure in one optional integration MUST NOT prevent unrelated integrations from loading.
+
+13. Startup Safety
+
+Normal shell startup MUST be safe, predictable, and non-destructive.
+
+13.1 Prohibited startup operations
+
+Normal startup MUST NOT:
+
+- Install software.
 - Update packages.
-- Download dependencies.
-- Clone repositories.
-- Invoke package managers to resolve missing tools.
-- Automatically install shell plugins.
+- Download remote dependencies.
+- Execute untrusted remote scripts.
+- Modify unrelated configuration files.
+- Perform destructive filesystem operations.
+- Require administrative privileges.
+- Change persistent system configuration.
+- Depend on network connectivity.
 
-Dependency installation belongs to the appropriate provisioning or deployment workflow.
+13.2 Output discipline
 
-### 13.2 No destructive operations
+Non-interactive startup MUST NOT produce unexpected output.
 
-Startup MUST NOT:
+Configuration MUST avoid writing informational messages, prompts, progress indicators, or terminal control sequences into standard output when they could interfere with scripts and pipelines.
 
-- Delete user files.
-- Overwrite unrelated configuration.
-- Reset application settings.
-- Modify system-wide configuration.
-- Change file ownership or permissions without an approved requirement.
+Errors SHOULD be reported through an appropriate diagnostic channel without exposing sensitive information.
 
-### 13.3 No network dependency
+13.3 Environment preservation
 
-Normal shell startup MUST NOT require network access.
+Startup MUST preserve existing user environment settings unless an intentional override is documented.
 
-Optional integrations MUST continue safely when network connectivity is unavailable.
+The configuration MUST NOT unexpectedly change:
 
-### 13.4 No administrative requirements
+- Existing environment variables.
+- Native shell behavior.
+- Unrelated executable search paths.
+- Application-specific environment settings.
+- User-defined functions or aliases.
 
-Shell initialization MUST NOT require administrator or root privileges.
+13.4 Failure isolation
 
-A normal user session MUST be sufficient for supported configuration behavior.
+An optional module failure MUST NOT prevent unrelated configuration from loading.
 
-### 13.5 No unexpected output
+Required configuration failures MUST be reported clearly.
 
-Non-interactive initialization MUST avoid unexpected output.
+The shell MUST remain usable wherever the failure does not prevent normal shell operation.
 
-This includes:
+14. Startup Performance
 
-- Welcome messages.
-- Status banners.
-- Debug messages.
-- Tool initialization output.
-- Prompt-related output.
+Startup performance is an architectural requirement.
 
-Diagnostics MUST be controlled and directed appropriately.
+14.1 Performance constraints
 
-### 13.6 No hidden persistent state
+Configuration SHOULD minimize:
 
-Startup MUST NOT create or modify persistent files merely because a shell session begins.
+- External process creation.
+- Repeated executable discovery.
+- Filesystem scanning.
+- Redundant environment calculations.
+- Expensive command substitutions.
+- Unnecessary module loading.
+- Network-dependent initialization.
 
-Any persistent configuration operation MUST belong to an explicit deployment or configuration-management workflow.
+14.2 Lazy initialization
 
-### 13.7 Failure isolation
+Optional functionality SHOULD be loaded only when required.
 
-Missing optional tools or failed optional integrations MUST NOT prevent unrelated shell functionality from loading.
+Native autoloading and deferred initialization SHOULD be preferred when they reduce startup cost without compromising predictable behavior.
 
-Critical initialization failures MUST remain distinguishable from optional integration failures.
+14.3 Measurement
 
-### 13.8 Respect startup bypass mechanisms
+Startup performance MUST be evaluated in representative environments.
 
-Shell Config MUST preserve native mechanisms for bypassing or controlling startup configuration.
+Measurements SHOULD distinguish:
 
-Examples include:
-
-- Bash `--noprofile` and `--norc`.
-- Zsh startup options.
-- PowerShell `-NoProfile`.
-- Nushell configuration-related command-line options.
-
-Testing MUST verify that supported bypass mechanisms behave as expected.
-
-## 14. Startup Performance
-
-Startup performance MUST be measured rather than assumed.
-
-### 14.1 Performance requirements
-
-Implementations SHOULD:
-
-- Minimize external process creation.
-- Avoid unnecessary command substitutions.
-- Avoid repeated executable discovery.
-- Avoid recursive directory scans.
-- Avoid network requests.
-- Load optional features conditionally.
-- Use native autoloading where beneficial.
-- Defer nonessential work where supported.
-
-### 14.2 Performance measurement
-
-Each shell MUST be benchmarked independently.
-
-Measurements SHOULD include:
-
-- Baseline startup without Shell Config.
-- Startup with core configuration.
-- Startup with interactive integrations.
-- Startup in non-interactive execution.
-- Startup with optional tools unavailable.
-
-The test environment MUST be documented.
-
-### 14.3 Performance targets
-
-Measurable startup targets SHOULD be established after baseline measurements.
-
-This document does not assign unverified startup-time limits.
-
-## 15. Startup Diagnostics
-
-Shell Config SHOULD provide a controlled way to inspect startup state.
-
-Diagnostics MAY report:
-
-- Detected shell.
-- Shell version.
-- Operating system.
-- Execution context.
-- Configuration availability.
-- Loaded modules.
-- Missing optional integrations.
-- Initialization errors.
-
-Diagnostics MUST NOT run automatically in every non-interactive session.
-
-A diagnostic command SHOULD be available for troubleshooting without requiring a complete shell restart.
-
-The final command name and output format remain implementation decisions.
-
-## 16. Testing Requirements
-
-Startup behavior MUST be tested independently for every supported shell.
-
-### 16.1 Context validation
-
-Tests SHOULD cover:
-
-| Context | Required validation |
-| --- | --- |
-| Interactive login | Environment and interactive configuration |
-| Interactive non-login | Interactive configuration without login assumptions |
-| Non-interactive login | Login behavior without interactive features |
-| Non-interactive non-login | Minimal startup and script compatibility |
-| Remote execution | Appropriate remote-session behavior |
-| Startup bypass | Native startup suppression behavior |
-
-Not every shell exposes all these contexts through identical mechanisms. Tests MUST reflect the shell's native behavior.
-
-### 16.2 Bash validation
-
-Tests SHOULD cover:
-
+- Clean shell startup.
+- Interactive startup.
 - Login startup.
-- Interactive non-login startup.
 - Non-interactive execution.
-- `BASH_ENV`.
-- Remote-shell startup behavior.
-- `--noprofile`.
-- `--norc`.
-- POSIX mode where applicable.
+- Startup with optional integrations available.
+- Startup with optional integrations unavailable.
 
-### 16.3 Zsh validation
+Numerical performance targets MUST be established only after baseline measurements.
 
-Tests SHOULD cover:
+15. Error Handling and Diagnostics
 
-- `.zshenv` execution.
-- Login initialization.
-- Interactive initialization.
-- Non-interactive execution.
-- `$ZDOTDIR`.
-- `RCS` and `GLOBAL_RCS` behavior.
-- Startup option handling.
+Startup errors must be understandable and actionable.
 
-### 16.4 Fish validation
+15.1 Error categories
 
-Tests SHOULD cover:
+Errors SHOULD be classified as:
 
-- Configuration snippet ordering.
-- `config.fish` execution.
-- Interactive and non-interactive behavior.
-- Login and non-login behavior.
-- Function autoloading.
-- Missing optional integrations.
+- Required initialization failures.
+- Missing prerequisites.
+- Unsupported capabilities.
+- Invalid configuration.
+- Optional integration failures.
+- Platform-specific failures.
 
-### 16.5 PowerShell validation
+15.2 Diagnostic requirements
 
-Tests SHOULD cover:
+Diagnostics SHOULD:
 
-- PowerShell 7+ compatibility.
-- Profile execution order.
-- `-NoProfile`.
-- `-NonInteractive`.
-- Host-specific profile behavior.
-- Remote-session behavior.
-- Execution policy restrictions.
+- Identify the affected component.
+- Explain the failure.
+- Avoid exposing secrets.
+- Avoid unnecessary startup noise.
+- Distinguish required failures from optional failures.
 
-Tests MUST preserve the ownership boundary with `powershell-profile`.
+15.3 Exit status preservation
 
-### 16.6 Nushell validation
+Configuration MUST NOT unexpectedly change the exit status of unrelated shell operations.
 
-Tests SHOULD cover:
+Initialization components and helper functions MUST preserve meaningful exit codes.
 
-- `env.nu`.
-- `config.nu`.
-- `login.nu`.
-- Vendor and user autoload behavior.
-- Login and interactive options.
-- Command execution with `-c`.
-- Script-file execution.
-- Configuration override options.
+Non-interactive execution MUST remain predictable when optional configuration fails.
 
-### 16.7 Regression testing
+16. Validation Requirements
 
-Changes to startup behavior MUST include appropriate regression tests.
+Startup behavior MUST be validated for each supported shell.
 
-A change MUST NOT introduce:
+16.1 Startup context validation
 
-- Interactive output into scripts.
-- Duplicate initialization.
-- Unnecessary external process creation.
-- Broken login behavior.
-- Missing environment variables.
-- Startup failures when optional tools are unavailable.
+Tests MUST cover applicable combinations of:
 
-## 17. Cross-Repository Integration
+- Login and non-login execution.
+- Interactive and non-interactive execution.
+- Local and remote sessions where supported.
+- Supported operating systems.
+- Supported shell versions.
 
-Startup integration MUST respect the repository ownership model.
+Not every combination applies identically to every shell. Tests MUST reflect native shell behavior.
 
-### 17.1 PowerShell Profile
+16.2 Initialization validation
 
-`powershell-profile` owns dedicated PowerShell profile implementation and management.
+Verify:
 
-Shell Config MUST use the documented integration contract.
+- Correct native startup file processing.
+- Expected initialization order.
+- Environment variable preservation.
+- "PATH" integrity.
+- Interactive feature isolation.
+- Optional integration detection.
+- Module failure isolation.
 
-It MUST NOT create or replace PowerShell profile entry points independently.
+16.3 Non-interactive validation
 
-### 17.2 Archdotfiles
+Verify:
 
-Archdotfiles owns user-level dotfiles and chezmoi deployment.
+- No unexpected standard output.
+- No prompt initialization.
+- No interactive key binding initialization.
+- No unnecessary terminal-dependent commands.
+- No automatic installation or network access.
+- Meaningful exit status preservation.
 
-Shell Config MUST NOT introduce a competing deployment mechanism for user configuration.
+16.4 Performance validation
 
-The startup integration MUST document which configuration assets are deployed and which implementation owns them.
+Measure startup behavior under representative conditions.
 
-### 17.3 Arch-Hyprland
+Tests SHOULD identify regressions caused by:
 
-Arch-Hyprland owns system installation, package management, and deployment integration.
+- Additional external processes.
+- Repeated discovery operations.
+- Expensive initialization.
+- Unnecessary module loading.
 
-Shell Config MUST NOT depend on Arch-Hyprland to initialize a shell.
+16.5 Regression validation
 
-A supported shell configuration MUST remain usable outside an Arch-Hyprland installation.
+Verify that startup changes do not:
 
-### 17.4 Neovim Config
+- Break native shell behavior.
+- Override user-owned configuration unexpectedly.
+- Introduce duplicate "PATH" entries.
+- Load interactive features in inappropriate contexts.
+- Prevent shell scripts or automation from running.
 
-Neovim Config owns editor runtime configuration.
+16.6 Platform validation
 
-Shell Config may provide shell-level editor integration but MUST NOT initialize or manage Neovim's internal configuration.
+Configuration MUST be tested against its declared shell and platform compatibility.
 
-### 17.5 Terminal emulator independence
+Passing validation on one operating system does not establish compatibility on another.
 
-Shell startup MUST NOT require WezTerm or another specific terminal emulator.
+17. Architectural Constraints
 
-Terminal capability detection MAY be used when necessary, but terminal emulator configuration remains outside Shell Config.
+The following constraints are mandatory:
 
-## 18. Operational Requirements
+1. Each supported shell MUST use its native startup mechanisms.
+2. Shell-specific startup behavior MUST remain isolated.
+3. Login and interactive contexts MUST be treated as separate properties.
+4. Interactive-only features MUST NOT be initialized unnecessarily in non-interactive execution.
+5. Environment initialization MUST preserve existing user values unless an override is documented.
+6. "PATH" modifications MUST preserve existing entries and avoid duplicates.
+7. Optional integrations MUST verify their prerequisites before initialization.
+8. Optional integration failures MUST NOT prevent unrelated configuration from loading.
+9. Normal startup MUST NOT install, update, or download dependencies.
+10. Startup MUST NOT perform destructive filesystem operations.
+11. Non-interactive execution MUST NOT produce unexpected output.
+12. Startup MUST preserve meaningful exit statuses.
+13. Shell Config MUST NOT assume ownership of system-wide or vendor-managed configuration.
+14. PowerShell profile lifecycle management MUST remain outside Shell Config.
+15. External tool installation, updates, and native configuration management MUST remain outside repository scope.
+16. Startup behavior MUST have appropriate validation coverage.
 
-The startup implementation MUST provide predictable behavior across supported environments.
+18. Future Startup Decisions
 
-### 18.1 Platform compatibility
+The following implementation details remain open until the relevant architecture decisions are finalized:
 
-Platform detection MUST use native shell capabilities and environment information.
-
-The implementation MUST NOT assume that:
-
-- All Linux environments use the same startup conventions.
-- All Windows environments use PowerShell.
-- WSL behaves identically to native Linux.
-- MSYS2 and Git Bash provide identical runtime behavior.
-- macOS uses the same configuration paths as Linux.
-
-### 18.2 Configuration location
-
-Configuration locations MUST be resolved using native shell mechanisms and platform conventions.
-
-Machine-specific paths MUST NOT be hardcoded.
-
-### 18.3 User configuration preservation
-
-The startup implementation MUST preserve existing user-owned configuration.
-
-Any deployment or integration mechanism MUST document how existing files are handled.
-
-### 18.4 Recovery
-
-A startup failure MUST NOT leave the user's shell in an unrecoverable state.
-
-The implementation SHOULD provide a documented recovery path using native startup bypass options.
-
-## 19. Architectural Constraints
-
-The following requirements are mandatory:
-
-1. All five officially supported shells retain their native startup mechanisms.
-2. Login and interactive contexts MUST be handled independently where the shell supports them.
-3. Environment initialization MUST remain separate from interactive initialization.
-4. Non-interactive execution MUST avoid unnecessary interactive behavior.
-5. Shell startup MUST NOT install, update, or download software.
-6. Startup MUST NOT require network access or administrative privileges.
-7. `PATH` initialization MUST be idempotent.
-8. Optional integrations MUST fail safely.
-9. Startup MUST avoid unexpected output in non-interactive execution.
-10. Native startup bypass mechanisms MUST be preserved.
-11. PowerShell profile management MUST remain within `powershell-profile`.
-12. User-level configuration deployment MUST remain within Archdotfiles.
-13. System provisioning MUST remain within Arch-Hyprland.
-14. Neovim configuration MUST remain within Neovim Config.
-15. Terminal emulator configuration MUST remain outside Shell Config.
-
-## 20. Decisions Required Before Implementation
-
-The following decisions remain open:
-
-- Exact startup entry points for each shell.
-- Whether Shell Config uses native snippets, explicit imports, or both.
-- How configuration assets are integrated with Archdotfiles.
-- The PowerShell integration mechanism.
-- Module loading behavior for each execution context.
-- Startup diagnostics and logging conventions.
+- Repository directory structure.
+- Shell-specific entry point locations.
+- Startup integration and deployment mechanisms.
+- Module loading strategy.
+- Environment initialization boundaries.
+- Optional integration loading strategy.
+- Diagnostic and logging conventions.
 - Startup performance targets.
-- Minimum supported shell versions.
-- Platform-specific startup compatibility requirements.
-- Recovery and troubleshooting command conventions.
+- Supported shell version baselines.
+- Platform-specific startup requirements.
 
-These decisions MUST be documented before implementation.
+These decisions MUST be documented before implementation depends on them.
 
-## 21. Acceptance Criteria
+19. Acceptance Criteria
 
-This document is ready for implementation when:
+This document is accepted when:
 
-- Native startup files are identified for all five shells.
-- Login and interactive execution contexts are documented.
-- Non-interactive behavior is explicitly defined.
-- Environment and interactive initialization are separated.
-- Shell-specific loading order is documented.
-- Optional integration behavior is defined.
-- Startup safety requirements are enforceable.
-- Native startup bypass mechanisms are preserved.
-- Startup performance can be measured.
-- Context-specific tests are defined.
-- Cross-repository ownership boundaries are respected.
-- Remaining implementation decisions are resolved or tracked.
-
-## 22. References
-
-The following official documentation defines the native startup behavior used by this architecture.
-
-- [GNU Bash Reference Manual — Startup Files](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html)
-- [Zsh Documentation — Startup and Shutdown Files](https://zsh.sourceforge.io/Doc/Release/Files.html)
-- [Fish Documentation — Configuration Files](https://fishshell.com/docs/current/language.html#configuration)
-- [Microsoft Learn — about_Profiles](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_profiles)
-- [Nushell Documentation — Configuration](https://www.nushell.sh/book/configuration.html)
+- Native startup behavior is documented for all five supported shells.
+- Login, interactive, and non-interactive execution contexts are distinguished.
+- Startup file responsibilities are defined.
+- Environment and "PATH" initialization requirements are established.
+- Interactive initialization boundaries are explicit.
+- Optional integration behavior is documented.
+- Startup safety requirements are defined.
+- Performance requirements are established.
+- Error handling and diagnostics are documented.
+- Validation requirements cover applicable startup contexts.
+- Repository scope and configuration ownership boundaries are respected.
+- Outstanding implementation decisions are tracked.
 
 ---
 
-<div align="center">
-
-HETFS LTD. — Code for a Brighter Future
+<div align="center">HETFS LTD. — Code for a Brighter Future
 
 </div>
