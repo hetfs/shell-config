@@ -141,7 +141,7 @@ The project's architecture is documented across the following documents:
 | --- | --- |
 | [Architecture Overview](./docs/architecture/overview.md) | High-level architectural overview |
 | [Architecture](./docs/architecture/architecture.md) | System architecture and component model |
-| [Shell and Platform Support](./docs/architecture/shell-and-platform-support.md) | Shell compatibility and platform matrix |
+| [Shell and Platform Support](./docs/architecture/shell-support.md) | Shell compatibility and platform matrix |
 | [Configuration Contract](./docs/architecture/configuration-contract.md) | Configuration ownership and initialization rules |
 | [Repository Boundaries](./docs/architecture/repository-boundaries.md) | Cross-repository ownership and integration |
 | [Module Design](./docs/architecture/module-design.md) | Module structure, loading, and contracts |
