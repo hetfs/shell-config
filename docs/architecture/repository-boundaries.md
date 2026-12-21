@@ -1,74 +1,72 @@
-# Repository Boundaries
+Repository Boundaries
 
-**Project:** HETFS Shell Config
-**Document:** Repository Boundaries
-**Status:** Proposed
-**Version:** 1.0
-**Last Updated:** 2026-12-20
+Project: HETFS Shell Config
+Document: Repository Boundaries
+Status: Proposed
+Version: 1.1
+Last Updated: 2026-12-21
 
 ---
 
-## 1. Purpose
+1. Purpose
 
-This document defines the ownership boundaries between HETFS repositories that participate in shell configuration, user environment management, system provisioning, and development tooling.
+This document defines the internal responsibility and ownership boundaries of HETFS Shell Config.
 
 Its purpose is to:
 
-- Establish a clear source of truth for each configuration domain.
-- Prevent duplicated configuration and conflicting implementations.
-- Define responsibilities between repositories.
-- Establish safe integration and dependency boundaries.
-- Clarify which repository owns installation, configuration, deployment, and runtime behavior.
-- Provide rules for coordinating changes across repositories.
+- Establish the responsibilities owned by this repository.
+- Define the boundaries between shell configuration components.
+- Prevent duplicated or conflicting configuration responsibilities.
+- Separate shell configuration from external-tool management.
+- Establish clear rules for configuration loading and deployment.
+- Define which functionality belongs inside or outside the project.
+- Provide consistent boundaries for implementation, testing, and maintenance.
 
-A repository may integrate with another repository without taking ownership of its implementation or configuration assets.
+HETFS Shell Config focuses exclusively on native configuration and shell-specific functionality for its five officially supported shells.
 
-## 2. Boundary Principles
+2. Boundary Principles
 
-All participating repositories MUST follow these principles.
+All components within this repository MUST follow these principles.
 
-### 2.1 Single source of truth
+2.1 Single responsibility
 
-Every managed configuration domain MUST have one authoritative owner.
+Every configuration component MUST have one clearly defined responsibility.
 
-Other repositories may consume, reference, validate, or integrate with that configuration through an explicit contract. They MUST NOT maintain competing copies of the same configuration.
+Components MUST NOT accumulate unrelated functionality or introduce dependencies that are unnecessary for their purpose.
 
-### 2.2 Separation of responsibilities
+2.2 Shell-native implementation
 
-Each repository MUST own a clearly defined engineering responsibility.
+Each supported shell MUST retain its native configuration language, conventions, startup behavior, and execution model.
 
-For example:
+Shared architectural principles MUST NOT force different shells into an identical implementation.
 
-- System provisioning is different from user configuration management.
-- Shell initialization is different from PowerShell profile management.
-- Shell configuration is different from terminal emulator configuration.
-- Installing an external tool is different from configuring its behavior.
+2.3 Explicit ownership
 
-### 2.3 Explicit integration
+Every configuration file, module, function, and integration MUST have an identifiable responsibility.
 
-Cross-repository integration MUST be intentional and documented.
+Components MUST NOT maintain competing implementations of the same functionality.
 
-Repositories MUST NOT depend on undocumented paths, implicit environment variables, private implementation details, or assumptions about another repository's internal structure.
+2.4 Explicit integration
 
-### 2.4 No duplicated ownership
+Integrations with external tools MUST be intentional and documented.
 
-A repository MUST NOT independently implement functionality that already belongs to another HETFS repository unless an explicit architectural decision authorizes that responsibility.
+The project MUST NOT assume undocumented executable paths, environment variables, configuration locations, or installation methods.
 
-### 2.5 Independent evolution
+2.5 Independent evolution
 
-Each repository SHOULD remain independently maintainable, testable, and releasable within its defined scope.
+Shell-specific components SHOULD remain independently understandable, maintainable, and testable.
 
-Changes to one repository SHOULD NOT require unrelated repositories to change.
+Changes to one shell MUST NOT unnecessarily affect the configuration of another shell.
 
-## 3. Repository Ownership
+2.6 Minimal dependencies
 
-### 3.1 Shell Config
+The project SHOULD rely on native shell capabilities wherever practical.
 
-**Repository:** `hetfs/shell-config`
+External dependencies MUST be optional unless an explicit architectural decision establishes otherwise.
 
-**Primary responsibility:** Shell-specific configuration and functionality across the five officially supported shells.
+3. Official Project Scope
 
-**Supported shells:**
+HETFS Shell Config officially supports five shells:
 
 1. Bash
 2. Zsh
@@ -76,434 +74,462 @@ Changes to one repository SHOULD NOT require unrelated repositories to change.
 4. PowerShell 7+
 5. Nushell
 
-**Shell Config owns:**
+The project owns their native configuration and shell-specific functionality.
 
-- Shell-specific initialization and configuration.
-- Shell functions and aliases within its approved scope.
-- Shell environment integration.
-- Shell-specific interactive behavior.
-- Shell module organization and loading.
-- Shell capability and platform detection.
-- Optional integrations with external command-line tools.
-- Shell configuration validation and automated tests.
-- Documentation for supported shell behavior.
+Shell| Configuration responsibility| Official link
+Bash| Native Bash configuration and functionality| "Bash" (https://www.gnu.org/software/bash/)
+Zsh| Native Zsh configuration and functionality| "Zsh" (https://www.zsh.org/)
+Fish| Native Fish configuration and functionality| "Fish" (https://fishshell.com/)
+PowerShell| Native PowerShell 7+ configuration and functionality| "PowerShell" (https://github.com/PowerShell/PowerShell)
+Nushell| Native Nushell configuration and functionality| "Nushell" (https://www.nushell.sh/)
 
-**Shell Config does not own:**
+No additional shell is included without an explicit architectural decision.
 
-- Dedicated PowerShell profile management.
-- User dotfiles and chezmoi source management.
-- Operating system installation or package management.
-- Neovim configuration.
-- Terminal emulator configuration.
-- Installation, updating, or lifecycle management of external tools.
-- Configuration files belonging to external applications.
+Platform support MUST be documented and validated independently for each shell.
 
-**Ownership rule:** Shell Config owns shell behavior, not the entire user development environment.
+4. Project Responsibilities
 
-### 3.2 PowerShell Profile
+4.1 Shell configuration
 
-**Repository:** `hetfs/powershell-profile`
+Shell Config owns native configuration for the five supported shells.
 
-**Primary responsibility:** Dedicated PowerShell 7+ profile implementation and management.
+Responsibilities include:
 
-**PowerShell Profile owns:**
+- Shell initialization.
+- Interactive shell behavior.
+- Shell-specific environment configuration.
+- PATH management within shell configuration.
+- Functions and aliases.
+- Abbreviations where supported.
+- Command completion.
+- Prompt integration.
+- Key bindings.
+- Shell-specific command behavior.
 
-- PowerShell profile lifecycle management.
-- PowerShell profile installation and deployment behavior.
-- Profile-specific configuration.
-- Profile-specific functions, aliases, and integrations.
-- Profile validation and diagnostics.
-- PowerShell profile documentation and tests.
+Each implementation MUST follow the native capabilities and conventions of its target shell.
 
-Shell Config MUST NOT duplicate the profile management implementation.
+4.2 Platform detection
 
-Where both repositories need PowerShell functionality, their responsibilities MUST be separated through an explicit integration contract.
+Shell Config owns platform and capability detection required by its configuration.
 
-The contract MUST clarify:
+Responsibilities include:
 
-- Which repository owns profile entry points.
-- Which repository owns reusable shell configuration.
-- How configuration is loaded or consumed.
-- How initialization order is determined.
-- How errors and missing dependencies are handled.
-- How each repository validates its own responsibilities.
+- Operating system identification.
+- Shell environment identification.
+- Executable availability checks.
+- Filesystem and path compatibility.
+- User-level configuration path discovery.
+- Optional feature detection.
+- Platform-specific configuration decisions.
 
-The exact integration mechanism remains an architectural decision. Neither repository should assume ownership of the other's files or internal loading behavior.
+Detection MUST use reliable native mechanisms.
 
-**Ownership rule:** PowerShell Profile owns dedicated PowerShell profile management. Shell Config owns only its explicitly assigned shell configuration responsibilities.
+The project MUST NOT assume that a shell's operating system, executable locations, or available capabilities are identical across environments.
 
-### 3.3 Archdotfiles
+4.3 Module initialization
 
-**Repository:** `hetfs/archdotfiles`
+Shell Config owns the organization and loading behavior of its configuration modules.
 
-**Primary responsibility:** User-level dotfiles, configuration assets, templates, and chezmoi management.
+Responsibilities include:
 
-**Archdotfiles owns:**
+- Defining module boundaries.
+- Establishing module prerequisites.
+- Loading applicable configuration.
+- Checking optional capabilities.
+- Handling unavailable integrations.
+- Preventing duplicate initialization.
+- Maintaining predictable startup behavior.
 
-- User-level configuration assets.
-- Dotfiles and application configuration templates.
-- chezmoi source structure and management.
-- User configuration deployment through chezmoi.
-- Configuration assets intended to persist across supported user environments.
-- Documentation for managed user-level configuration.
+Each shell MUST use an initialization mechanism appropriate to its native startup model.
 
-**Archdotfiles does not own:**
+4.4 External-tool integration
 
-- Operating system installation.
-- System package management.
-- Shell Config's internal shell implementation.
-- PowerShell Profile's dedicated profile management implementation.
-- Neovim's internal plugin and runtime implementation.
-- External application installation and update mechanisms unless explicitly assigned.
+Shell Config owns shell-side integration with optional external command-line tools.
 
-Shell Config MUST NOT become a competing source of truth for user-level dotfiles.
+Examples include:
 
-Where shell configuration assets are deployed or managed through Archdotfiles, the integration MUST preserve the ownership of the underlying implementation.
+- "bat" (https://github.com/sharkdp/bat)
+- "direnv" (https://github.com/direnv/direnv)
+- "eza" (https://github.com/eza-community/eza)
+- "fd" (https://github.com/sharkdp/fd)
+- "fzf" (https://github.com/junegunn/fzf)
+- "ripgrep" (https://github.com/BurntSushi/ripgrep)
+- "starship" (https://github.com/starship/starship)
+- "yazi" (https://github.com/sxyazi/yazi)
+- "zoxide" (https://github.com/ajeetdsouza/zoxide)
 
-**Ownership rule:** Archdotfiles is the source of truth for user-level dotfiles and chezmoi-managed configuration assets.
+These tools are examples of possible integrations, not mandatory dependencies.
 
-### 3.4 Arch-Hyprland
+Shell Config MAY:
 
-**Repository:** `hetfs/Arch-hyprland`
-
-**Primary responsibility:** Arch Linux system installation, package management, system dependencies, and deployment integration.
-
-**Arch-Hyprland owns:**
-
-- Arch Linux installation workflows.
-- System package management.
-- System-level dependencies.
-- System configuration and provisioning.
-- Installation and deployment orchestration.
-- Integration with user configuration management.
-- Validation of system installation workflows.
-
-Arch-Hyprland consumes Archdotfiles for user-level configuration management. It MUST NOT become a competing source of truth for those dotfiles.
-
-Arch-Hyprland may install packages required by Shell Config or other HETFS components, but package installation does not transfer ownership of their configuration or implementation.
-
-For example:
-
-- Arch-Hyprland may install a shell package.
-- Shell Config owns the shell-specific configuration within its scope.
-- Archdotfiles owns user-level configuration assets managed through chezmoi.
-- An external application retains ownership of its own native configuration format and runtime.
-
-**Ownership rule:** Arch-Hyprland owns system provisioning and deployment integration, not the implementation of every tool or user configuration it installs.
-
-### 3.5 Neovim Config
-
-**Repository:** `hetfs/nvim-config`
-
-**Primary responsibility:** Neovim configuration and its development environment.
-
-**Neovim Config owns:**
-
-- Neovim runtime configuration.
-- Plugin management.
-- Editor options and key mappings.
-- Language and development integrations.
-- Neovim-specific automation.
-- Neovim validation and documentation.
-
-Shell Config may provide shell-level integration for launching or interacting with Neovim where appropriate.
+- Detect available executables.
+- Initialize supported shell integrations.
+- Define shell-level aliases or functions that use available tools.
+- Configure shell behavior around optional integrations.
+- Document compatibility and prerequisites.
 
 Shell Config MUST NOT:
 
-- Maintain Neovim plugin configuration.
-- Duplicate Neovim runtime settings.
-- Manage Neovim plugin installation.
-- Introduce Neovim-specific configuration into general shell modules.
+- Install external tools.
+- Update external tools.
+- Manage external tool package lifecycles.
+- Assume a specific installation method.
+- Modify external application configuration without an explicitly established responsibility.
 
-Neovim Config remains independently responsible for its editor implementation.
+An unavailable optional tool MUST NOT prevent normal shell startup.
 
-**Ownership rule:** Neovim Config owns Neovim behavior. Shell Config may integrate with the editor at the shell boundary without taking ownership of its internals.
+4.5 Validation and testing
 
-## 4. Ownership Matrix
+Shell Config owns validation of its configuration and implementation.
 
-| Responsibility | Primary owner | Integration responsibilities |
-| --- | --- | --- |
-| Bash configuration | Shell Config | Archdotfiles may manage deployed user assets |
-| Zsh configuration | Shell Config | Archdotfiles may manage deployed user assets |
-| Fish configuration | Shell Config | Archdotfiles may manage deployed user assets |
-| Nushell configuration | Shell Config | Archdotfiles may manage deployed user assets |
-| PowerShell shell configuration | Defined by explicit cross-repository contract | Shell Config and PowerShell Profile |
-| PowerShell profile lifecycle | PowerShell Profile | May consume approved shell configuration |
-| User-level dotfiles | Archdotfiles | Consumed by relevant environments |
-| chezmoi management | Archdotfiles | Invoked by deployment workflows |
-| Arch Linux installation | Arch-Hyprland | Installs system prerequisites |
-| System package management | Arch-Hyprland | Provides required dependencies |
-| System deployment integration | Arch-Hyprland | Coordinates other repositories |
-| Neovim runtime and plugins | Neovim Config | Shell-level invocation may be supported |
-| Terminal emulator configuration | Outside Shell Config | Must have an explicitly established owner |
-| External tool installation | Depends on the owning deployment or package-management project | Shell Config detects and integrates available tools |
-| External tool native configuration | Explicitly assigned configuration owner | Other repositories may consume it |
+Responsibilities include:
 
-The PowerShell shell-configuration boundary requires an explicit contract before implementation. The matrix does not authorize duplicated profile ownership.
+- Shell syntax validation.
+- Configuration contract validation.
+- Module loading tests.
+- Platform compatibility checks.
+- Optional integration tests.
+- Startup regression tests.
+- Deployment safety tests where deployment functionality exists.
+- Documentation validation.
 
-## 5. Configuration Ownership Categories
+Each supported shell MUST have appropriate validation coverage.
 
-Every configuration asset introduced into the HETFS ecosystem MUST have an identifiable owner.
+5. Configuration Ownership Categories
 
-### 5.1 Repository-owned implementation
+Every configuration asset introduced into this repository MUST have an identifiable owner and purpose.
 
-Implementation files belong to the repository responsible for the corresponding functionality.
+5.1 Shell-owned configuration
 
-Examples:
+Native configuration files and modules belong to the implementation for their respective shells.
 
-- Shell Config owns its shell modules.
-- PowerShell Profile owns its profile management implementation.
-- Neovim Config owns its Neovim runtime configuration.
+Examples include:
 
-Another repository MUST NOT modify these implementation files as part of an unrelated deployment workflow.
+- Bash initialization and interactive configuration.
+- Zsh initialization and interactive configuration.
+- Fish configuration and functions.
+- PowerShell 7+ shell configuration.
+- Nushell configuration and environment definitions.
 
-### 5.2 User-owned configuration
+A shell-specific component MUST NOT introduce syntax or runtime assumptions that belong exclusively to another shell.
 
-User-level configuration assets managed through chezmoi belong to Archdotfiles.
+5.2 Shared project conventions
 
-Other repositories may provide integration points, prerequisites, or deployment support. They MUST NOT maintain competing copies.
+Shared conventions define consistent architectural expectations across the five shells.
 
-### 5.3 External tool configuration
+Examples include:
 
-External applications retain their native configuration formats and runtime behavior.
+- Naming conventions.
+- Documentation structure.
+- Module responsibilities.
+- Error-handling expectations.
+- Compatibility declarations.
+- Validation requirements.
 
-A HETFS repository may own a managed configuration asset for an external application when that responsibility is explicitly assigned.
+Shared conventions MUST NOT require identical source code or loading mechanisms across shells.
 
-The assignment MUST identify:
+5.3 External-tool integration
 
-- The authoritative repository.
-- The configuration file or asset.
-- The deployment mechanism.
-- The expected application compatibility.
-- The validation responsibility.
+External tools retain their native installation, runtime, and configuration behavior.
 
-The fact that Shell Config invokes an external tool does not make Shell Config the owner of that tool's configuration.
+Shell Config owns only the shell-side integration explicitly implemented within this repository.
 
-### 5.4 System configuration
+The presence of an external executable does not transfer ownership of its native configuration to Shell Config.
 
-System-level configuration and provisioning belong to the repository responsible for the operating system and deployment workflow.
+5.4 User configuration
 
-For Arch Linux, this responsibility belongs to Arch-Hyprland.
+Configuration deployment MUST respect the distinction between project-managed implementation and existing user configuration.
 
-Shell Config MUST NOT silently assume system-administration responsibilities.
+Where deployment functionality is implemented, the project MUST document:
 
-## 6. Integration Boundaries
+- Which files it manages.
+- Which files remain user-owned.
+- How existing configuration is handled.
+- How conflicts are detected.
+- How changes are applied safely.
+- How configuration can be validated.
 
-### 6.1 Shell Config and PowerShell Profile
+The project MUST NOT silently overwrite unrelated user configuration.
 
-The two repositories must maintain separate responsibilities despite both participating in PowerShell environments.
+6. Out-of-Scope Responsibilities
+
+The following responsibilities are explicitly outside HETFS Shell Config.
+
+6.1 Operating system management
+
+Shell Config does not own:
+
+- Operating system installation.
+- Operating system upgrades.
+- System provisioning.
+- System package management.
+- System service management.
+- System-level dependency installation.
+
+Shell Config may detect operating system capabilities required by its configuration.
+
+6.2 External-tool lifecycle management
+
+Shell Config does not own:
+
+- Installing external command-line tools.
+- Updating external command-line tools.
+- Removing external command-line tools.
+- Managing package repositories.
+- Managing external application versions.
+
+Its responsibility ends at the shell integration boundary.
+
+6.3 Application configuration
+
+Shell Config does not own native configuration for unrelated applications.
+
+Examples include:
+
+- Editor configuration.
+- Terminal emulator configuration.
+- Application themes.
+- Application-specific plugin management.
+- Application-specific runtime settings.
+
+Shell Config may provide shell commands or integrations that interact with these applications without managing their internal configuration.
+
+6.4 General-purpose environment provisioning
+
+Shell Config does not provide a general-purpose operating system or development environment provisioning system.
+
+Its environment management responsibilities are limited to shell-specific initialization and runtime behavior.
+
+7. Internal Component Boundaries
+
+The following responsibilities establish the internal architectural separation.
+
+Component| Owns| Does not own
+Shell configuration| Native shell behavior and configuration| Other shells' internal implementations
+Platform detection| OS, shell, and capability identification| System provisioning
+Module initialization| Configuration loading and prerequisites| External software installation
+External-tool integration| Shell-side integration| External-tool lifecycle and native configuration
+Validation| Configuration and integration verification| Unrelated application testing
+
+Components MUST communicate through documented internal interfaces.
+
+Implementation details SHOULD remain isolated within their respective modules.
+
+8. Shell Isolation and Shared Behavior
+
+8.1 Shell isolation
+
+Each shell MUST have a clearly identifiable configuration boundary.
+
+Shell-specific code MUST NOT be loaded by an incompatible shell.
+
+Configuration MUST NOT assume that another shell's syntax, functions, environment variables, or startup files are available.
+
+8.2 Shared behavior
+
+Equivalent functionality may be provided across multiple shells.
+
+However, equivalent behavior does not require identical implementation.
+
+For example:
+
+- "Bash" (https://www.gnu.org/software/bash/) and "Zsh" (https://www.zsh.org/) may implement completion using different mechanisms.
+- "Fish" (https://fishshell.com/) has its own function and completion model.
+- "Nushell" (https://www.nushell.sh/) uses structured data and native pipeline semantics.
+- "PowerShell" (https://github.com/PowerShell/PowerShell) uses its own object pipeline and profile mechanisms.
+
+The implementation MUST preserve these differences.
+
+8.3 Optional functionality
+
+Shared functionality MUST account for differences in shell capabilities.
+
+A feature that is unavailable in one shell MUST NOT cause that shell's configuration to fail.
+
+Unsupported behavior MUST be documented rather than silently emulated through incompatible assumptions.
+
+9. Integration Boundaries
+
+9.1 Shell and external executable integration
+
+External executable integration MUST follow explicit capability checks.
 
 The integration MUST:
 
-- Preserve PowerShell 7+ as the supported baseline.
-- Avoid duplicated profile entry points and lifecycle management.
-- Define initialization ownership.
-- Avoid circular loading dependencies.
-- Handle unavailable or incompatible components safely.
-- Allow independent validation of each repository.
+- Verify executable availability.
+- Avoid hardcoded installation paths.
+- Avoid assuming a particular package manager.
+- Handle missing optional tools safely.
+- Preserve native shell behavior.
+- Document shell and platform compatibility.
 
-No integration path, file location, or loading mechanism is considered approved until documented in both repositories.
+9.2 Shell and environment integration
 
-### 6.2 Shell Config and Archdotfiles
+Environment initialization MUST remain specific to the active shell and execution context.
 
-Shell Config provides shell-specific behavior. Archdotfiles manages user-level configuration assets.
+The implementation MUST distinguish between:
 
-Integration MUST preserve this distinction.
+- Interactive and non-interactive shells.
+- Login and non-login shells where applicable.
+- User and system environments.
+- Platform-specific paths.
+- Required and optional environment variables.
 
-The repositories SHOULD document:
+Configuration MUST NOT unnecessarily modify the environment of unrelated processes or execution contexts.
 
-- Which assets are implemented by Shell Config.
-- Which assets are deployed by Archdotfiles.
-- How configuration updates are delivered.
-- How user modifications are protected.
-- How compatibility is maintained across versions.
+9.3 Shell and application integration
 
-Archdotfiles MUST NOT become a second implementation of Shell Config modules.
+Shell Config MAY provide commands, aliases, functions, or initialization hooks that interact with external applications.
 
-Shell Config MUST NOT introduce an independent dotfiles deployment mechanism that conflicts with chezmoi ownership.
+Such integration MUST remain at the shell boundary.
 
-### 6.3 Arch-Hyprland and Archdotfiles
+It MUST NOT introduce application-specific configuration management into general shell modules.
 
-Arch-Hyprland owns system provisioning and deployment integration.
+10. Dependency Direction
 
-Archdotfiles owns user-level dotfiles and chezmoi management.
-
-Arch-Hyprland may:
-
-- Check for required prerequisites.
-- Install system dependencies.
-- Invoke approved deployment workflows.
-- Verify deployment outcomes.
-- Report integration failures.
-
-Arch-Hyprland MUST NOT maintain a parallel copy of Archdotfiles configuration assets.
-
-### 6.4 Shell Config and Arch-Hyprland
-
-Shell Config MUST remain independent of Arch-Hyprland's installation implementation.
-
-It MUST NOT require the Arch-Hyprland installer to function.
-
-Arch-Hyprland may install supported shells and required dependencies. Shell Config must detect available capabilities and operate according to its documented compatibility rules.
-
-Shell Config MUST NOT assume that every supported environment uses Arch Linux.
-
-### 6.5 Shell Config and Neovim Config
-
-Shell Config may provide shell-level commands or integrations that interact with Neovim.
-
-Neovim Config owns editor behavior and runtime configuration.
-
-Neither repository should duplicate the other's implementation.
-
-### 6.6 Terminal Emulator Configuration
-
-Terminal emulator configuration is outside Shell Config's scope.
-
-Shell Config may detect terminal capabilities and adapt shell behavior where necessary.
-
-It MUST NOT own terminal emulator themes, key bindings, fonts, window management, or application-specific configuration.
-
-WezTerm configuration remains outside this repository.
-
-## 7. Dependency Direction
-
-Cross-repository dependencies MUST remain explicit and minimal.
+Dependencies within Shell Config MUST remain explicit and minimal.
 
 The following rules apply:
 
-1. Shell Config MUST NOT require Arch-Hyprland to run.
-2. Shell Config MUST NOT require Archdotfiles to provide its core shell implementation.
-3. Arch-Hyprland may integrate with Archdotfiles deployment workflows.
-4. Archdotfiles MUST NOT depend on private implementation details of Shell Config.
-5. PowerShell Profile and Shell Config MUST use a documented integration contract.
-6. Neovim Config MUST remain independent of Shell Config's internal modules.
-7. No repository may create a circular dependency with another HETFS repository.
+1. A shell-specific module MUST NOT require another shell's runtime.
+2. Shared configuration conventions MUST NOT depend on shell-specific implementation details.
+3. External-tool integrations MUST remain optional unless explicitly declared otherwise.
+4. Platform detection MUST NOT depend on an external application being installed.
+5. Module initialization MUST NOT perform software installation or updates.
+6. Validation MUST be capable of checking components independently where practical.
+7. No module may introduce unnecessary circular dependencies.
 
-Integration SHOULD use documented interfaces and stable contracts rather than internal implementation details.
+Integration SHOULD use documented interfaces rather than hidden state or implicit assumptions.
 
-## 8. Change Coordination
+11. Change Management
 
-A change that affects multiple repositories MUST identify all affected owners before implementation.
+Changes MUST respect the ownership boundaries defined in this document.
 
-### 8.1 Single-repository changes
+11.1 Single-component changes
 
-A change that remains within one repository's ownership boundary SHOULD be implemented and validated independently.
+Changes limited to one component SHOULD be implemented and validated independently.
 
-### 8.2 Cross-repository changes
+11.2 Cross-shell changes
 
-A cross-repository change MUST:
+Changes affecting multiple shells MUST identify all affected implementations.
 
-1. Identify the affected repositories.
-2. Identify the authoritative owner of the affected behavior or asset.
-3. Define the integration contract.
-4. Document compatibility requirements.
-5. Identify required updates in dependent repositories.
-6. Validate each affected repository.
-7. Document rollout and recovery expectations.
+The change MUST:
 
-### 8.3 Breaking changes
+1. Identify the affected shells.
+2. Establish whether shared behavior is required.
+3. Preserve native implementation differences.
+4. Update relevant configuration contracts.
+5. Validate each affected shell.
+6. Document compatibility implications.
 
-Changes to a documented integration contract MUST be treated as potentially breaking changes.
+11.3 Breaking changes
 
-The owning repository MUST document:
+Changes to documented configuration behavior MUST be treated as potentially breaking changes.
 
-- The changed contract.
-- The affected consumers.
+The project MUST document:
+
+- The affected configuration.
+- The reason for the change.
+- Compatibility implications.
 - Migration requirements.
-- Compatibility expectations.
 - Validation requirements.
 
-A repository MUST NOT silently change another repository's expected interface.
+Unrelated configuration MUST NOT be changed without a documented reason.
 
-## 9. Conflict Resolution
+12. Conflict Resolution
 
-When two repositories appear to own the same responsibility, the conflict MUST be resolved before implementation proceeds.
+When two components appear to own the same responsibility, the conflict MUST be resolved before implementation proceeds.
 
 Use the following order:
 
-1. Identify the actual responsibility, not merely the file location.
+1. Identify the actual responsibility.
 2. Consult the ownership definitions in this document.
-3. Identify the authoritative source of truth.
-4. Separate implementation, deployment, and runtime responsibilities.
-5. Document the agreed integration contract.
+3. Identify the authoritative component.
+4. Separate shared conventions from shell-specific implementation.
+5. Define the expected interface.
 6. Update affected architecture documentation.
-7. Remove or migrate duplicate ownership through an explicit change.
+7. Remove or consolidate duplicate functionality through an explicit change.
 
-Do not resolve ownership conflicts by copying configuration between repositories or introducing hidden synchronization mechanisms.
+Do not resolve ownership conflicts by introducing hidden dependencies or duplicated configuration.
 
-## 10. Testing and Validation Responsibilities
+13. Testing and Validation Responsibilities
 
-Each repository MUST validate its own implementation.
+The project MUST validate each supported shell independently.
 
-| Repository | Validation responsibility |
-| --- | --- |
-| Shell Config | Shell syntax, module loading, runtime behavior, platform compatibility, and integration tests |
-| PowerShell Profile | PowerShell parsing, profile lifecycle, deployment safety, and profile behavior |
-| Archdotfiles | chezmoi validation, template correctness, configuration deployment, and user asset integrity |
-| Arch-Hyprland | Installation workflows, package dependencies, system configuration, and deployment integration |
-| Neovim Config | Neovim configuration loading, plugin behavior, and editor-specific tests |
+Shell| Validation responsibility
+Bash| Syntax, initialization, module loading, and supported integrations
+Zsh| Syntax, initialization, module loading, and supported integrations
+Fish| Syntax, configuration loading, functions, and supported integrations
+PowerShell| PowerShell 7+ parsing, initialization, module loading, and supported integrations
+Nushell| Syntax, configuration loading, environment behavior, and supported integrations
 
-Cross-repository integration tests SHOULD verify documented contracts without duplicating the full test suite of another repository.
+Shared validation SHOULD cover:
 
-A successful integration test does not transfer implementation ownership.
+- Platform detection.
+- Configuration contracts.
+- Module isolation.
+- Optional dependency handling.
+- Startup performance.
+- Regression behavior.
+- Deployment safety where applicable.
 
-## 11. Security and Reliability
+A successful test for one shell MUST NOT be treated as evidence of compatibility with another shell.
 
-All repositories MUST preserve the following boundaries:
+14. Security and Reliability
 
-- Do not execute another repository's implementation without an explicit integration contract.
-- Do not overwrite user-owned configuration without an approved ownership and conflict-resolution policy.
-- Do not assume administrative privileges where they are not required.
-- Do not introduce network-dependent behavior into shell startup.
-- Do not expose secrets through configuration files, logs, or diagnostics.
+All components MUST preserve the following requirements:
+
+- Do not execute untrusted remote scripts automatically.
+- Do not install or update software during normal shell startup.
+- Do not assume administrative privileges.
+- Do not expose secrets through configuration files or diagnostics.
+- Validate external executable availability before integration.
+- Handle user-controlled environment variables safely.
+- Avoid destructive filesystem operations during initialization.
 - Do not silently suppress failures that affect required functionality.
-- Do not use undocumented paths or implicit state as cross-repository interfaces.
+- Keep optional integrations from becoming mandatory startup dependencies.
 
-Each repository remains responsible for the security and reliability of its own implementation.
+Each component remains responsible for the security and reliability of its implementation.
 
-## 12. Decisions That Require Explicit Approval
+15. Decisions That Require Explicit Approval
 
-The following details remain open until agreed and documented:
+The following decisions require documentation before implementation:
 
-- The precise PowerShell integration contract between Shell Config and PowerShell Profile.
-- The deployment interface between Shell Config and Archdotfiles.
-- Cross-repository version compatibility requirements.
-- Shared metadata or manifest formats, if needed.
-- Release coordination for breaking integration changes.
-- Ownership of any future shared configuration assets.
-- Ownership of terminal emulator configuration outside Shell Config.
+- Adding another supported shell.
+- Making an external tool a mandatory dependency.
+- Introducing shared configuration mechanisms that affect multiple shells.
+- Changing configuration deployment ownership.
+- Introducing system-level configuration responsibilities.
+- Adding application-specific configuration management.
+- Changing documented startup or initialization behavior.
 
-These decisions MUST NOT be implemented through assumptions or undocumented conventions.
+These decisions MUST NOT be introduced through undocumented implementation assumptions.
 
-## 13. Acceptance Criteria
+16. Acceptance Criteria
 
-This document is considered implemented as an architectural policy when:
+This document is considered accepted as an architectural policy when:
 
-- Every participating repository has a defined primary responsibility.
-- Each configuration domain has one authoritative owner.
-- Shell Config retains its five-shell scope.
-- PowerShell Profile retains dedicated profile management ownership.
-- Archdotfiles remains the source of truth for user-level dotfiles and chezmoi management.
-- Arch-Hyprland retains system installation and deployment integration ownership.
-- Neovim Config retains editor implementation ownership.
-- Terminal emulator configuration remains outside Shell Config.
-- Cross-repository dependencies use documented contracts.
-- Duplicate configuration ownership is prevented.
-- Changes affecting multiple repositories have an explicit coordination process.
-- Each repository validates its own implementation and integration responsibilities.
+- The five official shells are explicitly defined.
+- Shell Config's primary responsibilities are documented.
+- In-scope and out-of-scope responsibilities are distinguishable.
+- Internal component ownership is established.
+- Shell-specific implementations remain isolated.
+- Shared conventions preserve native shell behavior.
+- External-tool integration remains separate from installation and lifecycle management.
+- Configuration ownership and deployment safety are documented.
+- Cross-shell changes have explicit validation requirements.
+- Security and reliability boundaries are established.
 
-## 14. Related Architecture Documents
+17. Related Architecture Documents
 
-- [Architecture Overview](./overview.md)
-- [Architecture](./architecture.md)
-- [Shell and Platform Support](./shell-and-platform-support.md)
-- [Configuration Contract](./configuration-contract.md)
+- "Architecture Overview" (./overview.md)
+- "Architecture" (./architecture.md)
+- "Shell Support" (./shell-support.md)
+- "Configuration Contract" (./configuration-contract.md)
+- "Module Design" (./module-design.md)
 
 ---
 
-<div align="center">
-
-HETFS LTD. — Code for a Brighter Future
+<div align="center">HETFS LTD. — Code for a Brighter Future
 
 </div>
