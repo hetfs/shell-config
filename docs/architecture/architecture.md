@@ -2,9 +2,9 @@
 
 # Shell Config System Architecture
 
-</div>
+**Cross-platform. Modular. Shell-native.**
 
-*Cross-platform. Modular. Shell-native.*
+</div>
 
 ---
 
@@ -12,7 +12,7 @@
 
 This document defines the system architecture of HETFS Shell Config.
 
-It translates the architectural principles established in the [Architecture Overview](`./overview.md`) into a logical component model that guides repository organization, implementation, integration, and testing.
+It translates the principles in the [Architecture Overview](./overview.md) into a logical component model that guides repository organization, implementation, integration, and testing.
 
 The architecture covers five supported shells:
 
@@ -22,7 +22,7 @@ The architecture covers five supported shells:
 - [PowerShell 7+](https://github.com/PowerShell/PowerShell)
 - [Zsh](https://www.zsh.org/)
 
-Each shell remains an independent configuration target with native implementation conventions.
+Each shell is an independent configuration target with its own native implementation conventions.
 
 ## 2. Architecture Principles
 
@@ -30,58 +30,110 @@ The implementation must follow these principles.
 
 ### 2.1 Shell isolation
 
-Each shell has its own configuration boundary.
-
-A shell-specific implementation must not be loaded by another shell or depend on another shell's runtime.
+Each shell has its own configuration boundary. A shell-specific implementation must not be loaded by another shell or depend on another shell's runtime.
 
 ### 2.2 Separation of concerns
 
-Configuration responsibilities must be separated into logical components.
-
-Platform detection, environment initialization, optional integrations, and shell-specific behavior must not become tightly coupled.
+Configuration responsibilities are separated into logical components. Platform detection, environment initialization, optional integrations, and shell-specific behavior must not become tightly coupled.
 
 ### 2.3 Explicit dependencies
 
-Components must declare their prerequisites.
-
-A component must not assume that an external executable, environment variable, filesystem path, or shell feature exists.
+Components declare their prerequisites. A component must not assume that an external executable, environment variable, filesystem path, or shell feature exists.
 
 ### 2.4 Native implementation
 
-Each component must use the native capabilities and configuration mechanisms of its target shell.
-
-Shared functionality does not justify introducing a cross-shell runtime abstraction.
+Each component uses the native capabilities and configuration mechanisms of its target shell. Shared functionality does not justify a cross-shell runtime abstraction.
 
 ### 2.5 Minimal startup overhead
 
-Shell initialization must avoid unnecessary work.
-
-Expensive operations must be deferred until they are needed or moved outside interactive startup.
+Shell initialization avoids unnecessary work. Expensive operations are deferred until needed or moved outside interactive startup.
 
 ### 2.6 Independent validation
 
-Components must be testable without requiring the entire configuration system to be loaded.
+Components must be testable without loading the entire configuration system.
 
 ## 3. Logical System Model
 
-The system consists of six logical architectural layers:
+The system consists of six logical architectural responsibilities:
 
-1. Shell entry points.
-2. Runtime and platform detection.
-3. Environment initialization.
-4. Core shell configuration.
-5. Optional integrations.
-6. Validation and deployment support.
+1. Shell entry points
+2. Runtime and platform detection
+3. Environment initialization
+4. Core shell configuration
+5. Optional integrations
+6. Validation and deployment support
 
-These layers describe architectural responsibilities, not mandatory directories or files.
+These are architectural concerns, not mandatory runtime layers or a universal loading sequence. Their implementation may differ between shells to preserve native behavior.
 
-## 4. Component Architecture
+## 4. Repository Structure
 
-### 4.1 Shell entry points
+The repository uses independent implementation and test directories for each supported shell.
+
+```text
+shell-config/
+├── shells/
+│   ├── bash/
+│   ├── zsh/
+│   ├── fish/
+│   ├── powershell/
+│   └── nushell/
+├── tests/
+│   ├── bash/
+│   ├── zsh/
+│   ├── fish/
+│   ├── powershell/
+│   └── nushell/
+├── docs/
+│   └── architecture/
+└── README.md
+```
+
+### 4.1 Shell implementation boundaries
+
+Each directory under `shells/` contains the native implementation for its shell.
+
+| Directory | Responsibility |
+| --------- | -------------- |
+| `shells/bash/` | Bash configuration |
+| `shells/zsh/` | Zsh configuration |
+| `shells/fish/` | Fish configuration |
+| `shells/powershell/` | PowerShell 7+ configuration |
+| `shells/nushell/` | Nushell configuration |
+
+Implementations preserve their target shell's syntax, conventions, startup behavior, and native capabilities. No shell implementation may depend on another shell's configuration runtime.
+
+### 4.2 Test boundaries
+
+Each shell has a corresponding test directory.
+
+| Directory | Responsibility |
+| --------- | -------------- |
+| `tests/bash/` | Bash validation and regression tests |
+| `tests/zsh/` | Zsh validation and regression tests |
+| `tests/fish/` | Fish validation and regression tests |
+| `tests/powershell/` | PowerShell validation and regression tests |
+| `tests/nushell/` | Nushell validation and regression tests |
+
+Tests validate individual components independently and verify interactions where required.
+
+### 4.3 Repository organization constraints
+
+- Shell implementations remain independent.
+- Tests are organized by target shell.
+- Shared architectural principles do not require a shared runtime.
+- Shell-specific files stay within their implementation boundaries.
+- New top-level directories require an explicit architectural justification.
+- Documentation lives under `docs/`.
+
+The approved structure establishes repository organization only. It does not prescribe shell-specific configuration filenames, module loading mechanisms, or deployment behavior.
+
+## 5. Component Architecture
+
+### 5.1 Shell entry points
 
 Each supported shell has a native configuration entry point.
 
-**Responsibilities:**
+**Responsibilities**
 
 - Establish the shell-specific initialization context.
 - Load the appropriate configuration components.
@@ -89,18 +141,18 @@ Each supported shell has a native configuration entry point.
 - Avoid loading configuration intended for another shell.
 - Handle initialization failures predictably.
 
-**Requirements:**
+**Requirements**
 
-- Entry points must remain shell-native.
-- Startup must not perform installation or update operations.
-- Loading must not require network access.
+- Entry points remain shell-native.
+- Startup performs no installation or update operations.
+- Loading requires no network access.
 - Optional configuration failures must not unnecessarily prevent startup.
 
-### 4.2 Runtime and platform detection
+### 5.2 Runtime and platform detection
 
 This component identifies the execution environment.
 
-**Responsibilities:**
+**Responsibilities**
 
 - Identify the operating system.
 - Identify the active shell and version.
@@ -108,23 +160,21 @@ This component identifies the execution environment.
 - Resolve supported configuration locations.
 - Detect optional executable availability.
 
-Detection must distinguish between operating system identity and available capabilities.
+Detection distinguishes operating system identity from available capabilities. For example, a Windows environment does not guarantee that a particular Windows executable or subsystem is available.
 
-For example, the presence of a Windows environment does not guarantee that a particular Windows executable or subsystem is available.
-
-**Requirements:**
+**Requirements**
 
 - Use native and reliable detection mechanisms.
 - Avoid hardcoded user-specific paths.
-- Avoid assuming that environment variables are always defined.
+- Never assume an environment variable is defined.
 - Avoid repeated, expensive discovery operations.
 - Make unsupported environments explicit.
 
-### 4.3 Environment initialization
+### 5.3 Environment initialization
 
-This component establishes the environment required by the shell configuration.
+This component establishes the environment the shell configuration requires.
 
-**Responsibilities may include:**
+**Responsibilities may include**
 
 - Environment variable initialization.
 - User-level executable path integration.
@@ -132,58 +182,57 @@ This component establishes the environment required by the shell configuration.
 - Shell-specific environment setup.
 - Project-specific environment initialization when explicitly supported.
 
-**Requirements:**
+**Requirements**
 
 - Preserve existing user environment values unless an explicit override is documented.
-- Avoid adding duplicate path entries.
+- Avoid duplicate path entries.
 - Avoid overwriting unrelated environment configuration.
 - Respect operating system path conventions.
-- Keep environment changes scoped to the current shell process unless another behavior is explicitly documented.
+- Scope environment changes to the current shell process unless other behavior is explicitly documented.
 
-### 4.4 Core shell configuration
+### 5.4 Core shell configuration
 
 Core configuration contains the essential interactive behavior of each shell.
 
-**Responsibilities may include:**
+**Responsibilities may include**
 
-- Shell options.
-- Functions.
-- Aliases.
-- Key bindings.
-- Command completion.
-- Interactive behavior.
-- History configuration.
-- Prompt configuration where owned by the project.
+- Shell options
+- Functions and aliases
+- Key bindings
+- Command completion
+- Interactive behavior
+- History configuration
+- Prompt configuration, where owned by the project
 
 Core configuration must not depend on optional external tools to remain functional.
 
-**Requirements:**
+**Requirements**
 
 - Use native shell mechanisms.
-- Keep related configuration responsibilities logically separated.
+- Keep related responsibilities logically separated.
 - Document non-default shell behavior.
 - Avoid unnecessary global command overrides.
-- Preserve expected native command behavior unless an override is intentional and documented.
+- Preserve native command behavior unless an override is intentional and documented.
 
-### 4.5 Optional integrations
+### 5.5 Optional integrations
 
-This component provides integrations with external tools.
+This component integrates external tools. Examples:
 
-Examples include:
-
-- [bat](https://github.com/sharkdp/bat) — `cat` clone with syntax highlighting.
-- [direnv](https://github.com/direnv/direnv) — per-directory environment loader.
-- [eza](https://github.com/eza-community/eza) — modern replacement for `ls`.
-- [fd](https://github.com/sharkdp/fd) — simple, fast alternative to `find`.
-- [fzf](https://github.com/junegunn/fzf) — general-purpose command-line fuzzy finder.
-- [ripgrep](https://github.com/BurntSushi/ripgrep) — line-oriented search tool.
-- [starship](https://github.com/starship/starship) — cross-shell prompt.
-- [yazi](https://github.com/sxyazi/yazi) — terminal file manager.
-- [zoxide](https://github.com/ajeetdsouza/zoxide) — smarter directory navigation.
+| Tool | Purpose |
+| ---- | ------- |
+| [bat](https://github.com/sharkdp/bat) | `cat` clone with syntax highlighting |
+| [direnv](https://github.com/direnv/direnv) | Per-directory environment loader |
+| [eza](https://github.com/eza-community/eza) | Modern replacement for `ls` |
+| [fd](https://github.com/sharkdp/fd) | Simple, fast alternative to `find` |
+| [fzf](https://github.com/junegunn/fzf) | General-purpose command-line fuzzy finder |
+| [ripgrep](https://github.com/BurntSushi/ripgrep) | Line-oriented search tool |
+| [starship](https://github.com/starship/starship) | Cross-shell prompt |
+| [yazi](https://github.com/sxyazi/yazi) | Terminal file manager |
+| [zoxide](https://github.com/ajeetdsouza/zoxide) | Smarter directory navigation |
 
 These tools are optional integration targets, not required project dependencies.
 
-**Responsibilities:**
+**Responsibilities**
 
 - Detect available executables.
 - Validate required capabilities.
@@ -191,32 +240,30 @@ These tools are optional integration targets, not required project dependencies.
 - Respect tool-specific configuration ownership.
 - Skip unavailable integrations safely.
 
-**Requirements:**
+**Requirements**
 
 - Never assume an executable is installed.
 - Do not install or update tools during shell startup.
 - Do not overwrite external tool configuration without explicit ownership.
-- Avoid initializing integrations in unsupported shells.
+- Do not initialize integrations in unsupported shells.
 - Keep integration failures isolated from core shell functionality.
 
-### 4.6 Validation and deployment support
+### 5.6 Validation and deployment support
 
 This component defines the mechanisms used to verify and deploy configuration.
 
-**Responsibilities:**
+**Responsibilities**
 
 - Validate configuration syntax.
 - Verify module loading behavior.
 - Check compatibility declarations.
 - Detect configuration regressions.
 - Validate deployment behavior where deployment is implemented.
-- Verify that repository changes preserve documented ownership boundaries.
+- Verify that repository changes preserve documented configuration boundaries.
 
-Deployment functionality must remain separate from normal shell initialization.
+Deployment functionality remains separate from normal shell initialization. It respects existing user configuration and avoids destructive operations.
 
-It must also respect existing user configuration and avoid destructive operations.
-
-## 5. Dependency Relationships
+## 6. Dependency Relationships
 
 The architecture follows a controlled dependency direction.
 
@@ -243,53 +290,51 @@ flowchart TD
     G -. "Validates" .-> E
 ```
 
-This diagram represents the logical initialization model. Actual initialization order may differ where a shell requires a different native sequence.
+The diagram is a logical dependency model. Actual initialization order may differ where a shell requires a different native sequence.
 
-### 5.1 Dependency rules
+### 6.1 Dependency rules
 
 - Shell entry points may depend on runtime detection and shell-specific configuration.
 - Environment initialization may depend on platform and capability detection.
-- Core configuration may depend on initialized shell environment.
+- Core configuration may depend on the initialized shell environment.
 - Optional integrations may depend on core initialization and detected executables.
 - Core configuration must not depend on optional integrations.
 - Validation tooling may inspect all components but must not become a runtime dependency.
 
 Circular dependencies are prohibited.
 
-## 6. Shell-Specific Architecture
+## 7. Shell-Specific Architecture
 
 The system must not force all five shells into identical component implementations.
 
 | Shell | Native configuration boundary | Architectural considerations |
-| --- | --- | --- |
+| ----- | ----------------------------- | ---------------------------- |
 | Bash | Bash startup and configuration files | Startup modes, shell options, completion, interactive behavior |
 | Fish | Fish configuration and native functions | Native syntax, universal variables, completions, event handling |
 | Nushell | Nushell environment and configuration files | Structured data, native commands, environment configuration |
-| PowerShell | PowerShell 7+ profile and native configuration mechanisms | Profile scopes, modules, command discovery, cross-platform behavior |
+| PowerShell 7+ | PowerShell profiles and native configuration mechanisms | Profile scopes, modules, command discovery, cross-platform behavior |
 | Zsh | Zsh startup and configuration files | Startup sequence, completion system, widgets, prompt initialization |
 
-The exact files, loading sequence, and module conventions must be documented in the relevant shell-support and configuration-contract documents.
+Exact files, loading sequences, and module conventions are documented in the shell-support and configuration-contract documents.
 
-## 7. Module Design
+PowerShell 7+ is a first-class implementation target. It has its own native implementation and validation coverage.
 
-Modules are the primary units of configuration organization.
+## 8. Module Design
 
-Each module should have:
+Modules are the primary units of configuration organization. Each module has:
 
-- A defined responsibility.
-- A target shell.
-- A documented compatibility range.
-- Explicit prerequisites.
-- A predictable initialization contract.
-- Defined failure behavior.
-- Appropriate validation.
+- A defined responsibility
+- A target shell
+- A documented compatibility range
+- Explicit prerequisites
+- A predictable initialization contract
+- Defined failure behavior
+- Appropriate validation
 
-### 7.1 Module categories
-
-Modules may be classified by responsibility.
+### 8.1 Module categories
 
 | Category | Responsibility |
-| --- | --- |
+| -------- | -------------- |
 | Completion | Command and argument completion |
 | Core | Essential shell configuration |
 | Environment | Environment variables and path initialization |
@@ -300,100 +345,82 @@ Modules may be classified by responsibility.
 
 These categories describe logical responsibilities. They do not require identical module names or directory structures across shells.
 
-### 7.2 Module independence
+### 8.2 Module independence
 
-A module should not depend on unrelated modules.
+A module should not depend on unrelated modules. For example, command completion must not require a prompt integration to initialize successfully. Dependencies are explicit and limited to what the module actually needs.
 
-For example, command completion must not require a prompt integration to initialize successfully.
+### 8.3 Module failure handling
 
-Dependencies must be explicit and limited to what the module actually needs.
-
-### 7.3 Module failure handling
-
-Failure behavior must reflect module importance.
+Failure behavior reflects module importance.
 
 - Required initialization failures must be visible.
-- Optional integration failures must remain isolated.
+- Optional integration failures remain isolated.
 - Missing optional tools must not break shell startup.
-- Unsupported features must be skipped rather than invoked blindly.
+- Unsupported features are skipped rather than invoked blindly.
 
-## 8. External Tool Integration Architecture
+## 9. External Tool Integration Architecture
 
-External tools are independent dependencies.
+External tools are independent dependencies. Shell Config integrates with them without owning their installation or configuration lifecycle.
 
-Shell Config integrates with them without taking ownership of their installation or configuration lifecycle.
-
-### 8.1 Integration contract
+### 9.1 Integration contract
 
 An integration must define:
 
-1. Supported shells.
-2. Supported operating systems.
-3. Minimum required tool version, where applicable.
-4. Executable discovery strategy.
-5. Initialization requirements.
-6. Failure behavior.
-7. Configuration ownership.
-8. Validation requirements.
+1. Supported shells
+2. Supported operating systems
+3. Minimum required tool version, where applicable
+4. Executable discovery strategy
+5. Initialization requirements
+6. Failure behavior
+7. Configuration ownership
+8. Validation requirements
 
-### 8.2 Configuration ownership
+### 9.2 Configuration ownership
 
-An integration may initialize a tool without owning that tool's configuration files.
+An integration may initialize a tool without owning that tool's configuration files. For example, Shell Config may initialize an available `fzf` integration while leaving the authoritative `fzf` options configuration to its designated owner. The same principle applies to prompt engines, directory navigation tools, and other external utilities.
 
-For example, Shell Config may initialize an available `fzf` integration while leaving the authoritative `fzf` options configuration to its designated owner.
+### 9.3 Integration isolation
 
-The same principle applies to prompt engines, directory navigation tools, and other external utilities.
+Each integration is independently conditional. The absence or failure of one optional tool must not prevent unrelated integrations from loading.
 
-### 8.3 Integration isolation
+## 10. Configuration and Deployment Boundaries
 
-Each integration must be independently conditional.
+Configuration deployment is not part of normal shell initialization. The architecture distinguishes between:
 
-The absence or failure of one optional tool must not prevent unrelated integrations from loading.
-
-## 9. Configuration and Deployment Boundaries
-
-Configuration deployment is not part of normal shell initialization.
-
-The architecture distinguishes between:
-
-- Configuration source.
-- Configuration deployment.
-- Runtime initialization.
-- Interactive shell behavior.
+- Configuration source
+- Configuration deployment
+- Runtime initialization
+- Interactive shell behavior
 
 Where deployment functionality is introduced, it must define:
 
-- Source and destination ownership.
-- Existing-file handling.
-- Conflict detection.
-- Idempotency.
-- Failure recovery.
-- Validation before applying changes.
+- Source and destination ownership
+- Existing-file handling
+- Conflict detection
+- Idempotency
+- Failure recovery
+- Validation before applying changes
 
 The project must not silently overwrite user-managed configuration.
 
-## 10. Startup Performance Architecture
+## 11. Startup Performance Architecture
 
-Startup performance is an architectural requirement.
+Startup performance is an architectural requirement. The implementation should minimize:
 
-The implementation should minimize:
+- External process creation
+- Repeated executable discovery
+- Redundant filesystem operations
+- Expensive command substitutions
+- Unnecessary module loading
+- Network-dependent operations
 
-- External process creation.
-- Repeated executable discovery.
-- Redundant filesystem operations.
-- Expensive command substitutions.
-- Unnecessary module loading.
-- Network-dependent operations.
+Optional integrations initialize only when their capabilities are available.
 
-Optional integrations should only initialize when their capabilities are available.
+Performance measurements must be collected in representative environments before numerical startup targets are defined.
 
-Performance measurements must be collected in representative environments before defining numerical startup targets.
+## 12. Security Architecture
 
-## 11. Security Architecture
-
-The system must treat shell configuration as executable code.
-
-Architectural requirements include:
+Shell configuration is executable code and is treated as such. Architectural requirements:
 
 - No automatic remote script execution.
 - No automatic dependency installation during startup.
@@ -405,96 +432,51 @@ Architectural requirements include:
 
 External integrations must not be trusted merely because their executables are available.
 
-## 12. Testing Architecture
+## 13. Testing Architecture
 
-Testing must validate both individual components and their interactions.
+Testing validates both individual components and their interactions.
 
-### 12.1 Static validation
+### 13.1 Static validation
 
-Verify:
+- Shell syntax
+- Configuration formatting
+- Repository conventions
+- Documentation standards
+- Supported shell declarations
 
-- Shell syntax.
-- Configuration formatting.
-- Repository conventions.
-- Documentation standards.
-- Supported shell declarations.
+### 13.2 Component validation
 
-### 12.2 Component validation
+- Individual module behavior
+- Prerequisite detection
+- Missing dependency handling
+- Failure isolation
+- Configuration loading
 
-Verify:
+### 13.3 Integration validation
 
-- Individual module behavior.
-- Prerequisite detection.
-- Missing dependency handling.
-- Failure isolation.
-- Configuration loading.
+- Startup behavior
+- Component initialization order
+- Optional tool integration
+- Environment preservation
+- Cross-component compatibility
 
-### 12.3 Integration validation
+### 13.4 Platform validation
 
-Verify:
+Test supported combinations of shells, versions, and operating systems. A passing syntax check alone does not establish platform compatibility.
 
-- Startup behavior.
-- Component initialization order.
-- Optional tool integration.
-- Environment preservation.
-- Cross-component compatibility.
-
-### 12.4 Platform validation
-
-Test supported combinations of shells, versions, and operating systems.
-
-A passing syntax check alone does not establish platform compatibility.
-
-## 13. Architectural Constraints
+## 14. Architectural Constraints
 
 The following constraints are mandatory unless a documented architecture decision changes them.
 
 1. Every supported shell retains a native configuration implementation.
 2. Shell-specific configuration must not cross shell boundaries.
-3. Core configuration must remain independent of optional external tools.
+3. Core configuration remains independent of optional external tools.
 4. Normal shell startup must not install, update, or download dependencies.
-5. Platform and capability detection must be explicit.
-6. Optional integrations must fail safely.
-7. Deployment must remain separate from runtime initialization.
-8. User-managed configuration must not be overwritten without an explicit ownership contract.
-9. Modules must have documented responsibilities and prerequisites.
-10. All supported configurations must have appropriate validation coverage.
-
-## 14. Future Architecture Decisions
-
-The following details remain intentionally open:
-
-- Final repository directory structure.
-- Shell-specific configuration file locations.
-- Module loading mechanisms.
-- Shared naming conventions.
-- Supported minimum versions for Bash, Fish, Nushell, and Zsh.
-- Exact platform compatibility matrix.
-- Deployment interface and ownership contract.
-- Startup performance targets.
-- Release and versioning strategy.
-
-Each decision must be documented before implementation depends on it.
-
-## 15. Acceptance Criteria
-
-This architecture is accepted when:
-
-- All six logical responsibilities are defined.
-- Component dependencies are explicit.
-- Circular dependencies are prohibited.
-- Shell-specific implementations remain independent.
-- Optional integrations are isolated from core configuration.
-- External tool ownership is clearly separated.
-- Runtime initialization and deployment are distinct.
-- Startup performance and security requirements are documented.
-- Component and integration validation requirements are established.
-- Outstanding architectural decisions are tracked.
-
----
-
-<div align="center">
-
-HETFS LTD. — Code for a Brighter Future
-
-</div>
+5. Platform and capability detection is explicit.
+6. Optional integrations fail safely.
+7. Deployment remains separate from runtime initialization.
+8. User-managed configuration is not overwritten without an explicit ownership contract.
+9. Modules have documented responsibilities and prerequisites.
+10. All supported configurations have appropriate validation coverage.
+11. Shell implementations reside in their corresponding `shells/` directories.
+12. Shell tests reside in their corresponding `te
