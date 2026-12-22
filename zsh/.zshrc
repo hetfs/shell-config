@@ -48,7 +48,7 @@ _hetfs_zsh_load_optional_module docker-aliases.zsh
 # Optional command integrations
 # ---------------------------------------------------------------------------
 
-_hetfs_zsh_load_optional_module starship.zsh
+_hetfs_zsh_load_optional_module prompt.zsh
 _hetfs_zsh_load_optional_module zoxide.zsh
 _hetfs_zsh_load_optional_module fzf.zsh
 
