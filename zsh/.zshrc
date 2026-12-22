@@ -1,4 +1,3 @@
-
 # HETFS Shell Config — interactive Zsh configuration.
 # SPDX-License-Identifier: MIT
 
