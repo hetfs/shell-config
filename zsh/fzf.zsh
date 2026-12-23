@@ -1,18 +1,38 @@
 # HETFS Shell Config — fzf integration.
 # SPDX-License-Identifier: MIT
 
-# Allow users to disable fzf integration.
+# ---------------------------------------------------------------------------
+# Disable switch
+# ---------------------------------------------------------------------------
+
 [[ -n ${HETFS_ZSH_DISABLE_FZF-} ]] && return 0
 
-# Do not initialize fzf when it is unavailable.
+# ---------------------------------------------------------------------------
+# Idempotency
+# ---------------------------------------------------------------------------
+
+(( ${+_HETFS_ZSH_FZF_INITIALIZED} )) && return 0
+
+# ---------------------------------------------------------------------------
+# fzf availability
+# ---------------------------------------------------------------------------
+
 (( $+commands[fzf] )) || return 0
 
-# Generate the native Zsh integration script.
+# ---------------------------------------------------------------------------
+# Native Zsh integration
+# ---------------------------------------------------------------------------
+
 typeset _hetfs_fzf_init
 
 if _hetfs_fzf_init="$(command fzf --zsh 2>/dev/null)" &&
-   [[ -n "$_hetfs_fzf_init" ]]; then
-  eval "$_hetfs_fzf_init"
+   [[ -n "$_hetfs_fzf_init" ]] &&
+   eval "$_hetfs_fzf_init"; then
+  typeset -g _HETFS_ZSH_FZF_INITIALIZED=1
 fi
+
+# ---------------------------------------------------------------------------
+# Cleanup
+# ---------------------------------------------------------------------------
 
 unset _hetfs_fzf_init
