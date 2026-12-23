@@ -4,31 +4,34 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# Interactive Bash configuration. Safe to source repeatedly.
-# No network access, no installation, no destructive operations.
+# Interactive Bash configuration.
 #
-# Targets Bash 4.4+ on Linux, macOS, WSL, and Git Bash.
+# Targets Bash 4.4+ on Linux, macOS, WSL, and MSYS environments.
 #
 # Extension points:
-#   - ~/.config/bash/local.bash   sourced at the end if present.
-#   - BASHRC_DISABLE=1            set before sourcing to skip loading.
+#   - ~/.config/bash/local.bash
+#   - BASHRC_DISABLE=1
 #
 # =============================================================================
 
-# --- Interactive guard -------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Interactive boundary
+# ---------------------------------------------------------------------------
 
 case $- in
   *i*) ;;
-  *)   return 0 ;;
+  *) return 0 ;;
 esac
 
-# --- Escape hatch ------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Escape hatch
+# ---------------------------------------------------------------------------
 
-if [[ -n ${BASHRC_DISABLE-} ]]; then
-  return 0
-fi
+[[ -n ${BASHRC_DISABLE-} ]] && return 0
 
-# --- Version check -----------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Bash version
+# ---------------------------------------------------------------------------
 
 if (( BASH_VERSINFO[0] < 4 ||
       (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
@@ -36,7 +39,9 @@ if (( BASH_VERSINFO[0] < 4 ||
   return 1
 fi
 
-# --- Module loader -----------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Module paths
+# ---------------------------------------------------------------------------
 
 __hetfs_bash_dir="${BASH_SOURCE[0]%/*}"
 
@@ -45,6 +50,10 @@ if [[ $__hetfs_bash_dir == "${BASH_SOURCE[0]}" ]]; then
 fi
 
 __hetfs_bash_modules_dir="$__hetfs_bash_dir/modules"
+
+# ---------------------------------------------------------------------------
+# Required module loader
+# ---------------------------------------------------------------------------
 
 __hetfs_bash_load_module() {
   local module="$1"
@@ -57,10 +66,34 @@ __hetfs_bash_load_module() {
   fi
 
   # shellcheck disable=SC1090
-  . "$module_file"
+  if ! . "$module_file"; then
+    printf >&2 '.bashrc: required module failed to load: %s\n' \
+      "$module_file"
+    return 1
+  fi
 }
 
-# --- Core modules ------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Optional module loader
+# ---------------------------------------------------------------------------
+
+__hetfs_bash_load_optional_module() {
+  local module="$1"
+  local module_file="$__hetfs_bash_modules_dir/$module"
+
+  [[ -f $module_file && -r $module_file ]] || return 0
+
+  # shellcheck disable=SC1090
+  if ! . "$module_file"; then
+    printf >&2 '.bashrc: optional module failed to load: %s\n' \
+      "$module_file"
+    return 0
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Core modules
+# ---------------------------------------------------------------------------
 
 __hetfs_bash_load_module environment.bash || return 1
 __hetfs_bash_load_module platform.bash || return 1
@@ -69,43 +102,58 @@ __hetfs_bash_load_module options.bash || return 1
 __hetfs_bash_load_module history.bash || return 1
 __hetfs_bash_load_module completion.bash || return 1
 
-# --- General utilities -------------------------------------------------------
+# ---------------------------------------------------------------------------
+# General utilities
+# ---------------------------------------------------------------------------
 
 __hetfs_bash_load_module aliases.bash || return 1
 __hetfs_bash_load_module functions.bash || return 1
 
-# --- Application aliases -----------------------------------------------------
+# ---------------------------------------------------------------------------
+# Optional application aliases
+# ---------------------------------------------------------------------------
 
-__hetfs_bash_load_module git-aliases.bash || return 1
-__hetfs_bash_load_module docker-aliases.bash || return 1
-__hetfs_bash_load_module ssh-aliases.bash || return 1
+__hetfs_bash_load_optional_module git-aliases.bash
+__hetfs_bash_load_optional_module docker-aliases.bash
+__hetfs_bash_load_optional_module ssh-aliases.bash
 
-# --- External integrations ---------------------------------------------------
+# ---------------------------------------------------------------------------
+# Optional integrations
+# ---------------------------------------------------------------------------
 
-__hetfs_bash_load_module fzf.bash || return 1
-__hetfs_bash_load_module zoxide.bash || return 1
-__hetfs_bash_load_module starship.bash || return 1
+__hetfs_bash_load_optional_module fzf.bash
+__hetfs_bash_load_optional_module zoxide.bash
+__hetfs_bash_load_optional_module starship.bash
 
-# --- Prompt ------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Native prompt
+# ---------------------------------------------------------------------------
 
-# Starship initialization runs before prompt selection. The native prompt
-# module must not replace Starship's prompt when Starship is active.
 __hetfs_bash_load_module prompt.bash || return 1
 
-# --- Local overrides ---------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Local overrides
+# ---------------------------------------------------------------------------
 
 if [[ -n ${HOME-} ]]; then
   __hetfs_bash_local="${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash"
 
   if [[ -r $__hetfs_bash_local ]]; then
     # shellcheck disable=SC1090
-    . "$__hetfs_bash_local"
+    if ! . "$__hetfs_bash_local"; then
+      printf >&2 '.bashrc: local configuration failed: %s\n' \
+        "$__hetfs_bash_local"
+    fi
   fi
-
-  unset __hetfs_bash_local
 fi
 
-# --- Cleanup -----------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Cleanup
+# ---------------------------------------------------------------------------
 
-unset __hetfs_bash_dir __hetfs_bash_modules_dir
+unset __hetfs_bash_dir
+unset __hetfs_bash_modules_dir
+unset __hetfs_bash_local
+
 unset -f __hetfs_bash_load_module
+unset -f __hetfs_bash_load_optional_module
