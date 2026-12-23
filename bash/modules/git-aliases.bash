@@ -1,3 +1,4 @@
+
 # shellcheck shell=bash
 # =============================================================================
 # git-aliases.bash
@@ -67,6 +68,7 @@ alias ci='git commit --interactive'
 # Cherry-pick operations
 # ============================================================
 
+alias gcherry='git cherry-pick'
 alias cpa='git cherry-pick --abort'
 alias cpc='git cherry-pick --continue'
 alias cpn='git cherry-pick --no-commit'
@@ -103,6 +105,9 @@ alias gn='git grep -n'
 # Log operations
 # ============================================================
 
+# Keep l and ll available for directory-listing tools.
+
+alias gl='git log'
 alias lo='git log --oneline'
 alias lor='git log --oneline --reverse'
 alias lp='git log --patch'
@@ -111,7 +116,7 @@ alias lto='git log --topo-order'
 
 alias lg="git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
 
-alias llg="git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
+alias gll="git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
 
 alias heads='git log --oneline --decorate'
 
@@ -232,7 +237,7 @@ alias inbound='git log .."@{upstream}"'
 alias outbound='git log "@{upstream}"..'
 alias last-tag='git describe --tags --abbrev=0'
 alias last-tagged='git describe --tags --abbrev=0 --always'
-alias refs-by-date='git for-each-ref --sort=-committerdate --format=%(refname:short)'
+alias refs-by-date="git for-each-ref --sort=-committerdate --format='%(refname:short)'"
 
 # ============================================================
 # Workflow operations
