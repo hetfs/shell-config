@@ -1,5 +1,3 @@
-<div align="center">
-
 # HETFS Shell Config
 
 **Cross-platform, modular, shell-native configuration for Bash, Zsh, Fish, PowerShell 7+, and Nushell.**
@@ -8,54 +6,26 @@
 ![Shells](https://img.shields.io/badge/shells-5-blue)
 ![Organization](https://img.shields.io/badge/organization-HETFS%20LTD.-black)
 
-</div>
-
 ---
 
 ## Overview
 
 HETFS Shell Config provides a consistent, maintainable, and portable way to configure five shells across operating systems and development environments.
 
-The project covers shell configuration, shell behavior, and shell-native integrations only. Each shell keeps its own syntax, startup lifecycle, conventions, and capabilities.
+The project covers shell configuration, shell behavior, and shell-native integrations only. Each shell retains its own syntax, startup lifecycle, conventions, and capabilities.
 
 Development is documentation-first: architecture, configuration contracts, platform support, and validation requirements are established before implementation begins.
 
-## At a Glance
-
-| Field        | Value                                                    |
-| ------------ | -------------------------------------------------------- |
-| Status       | Initial development                                      |
-| Repository   | [hetfs/shell-config](https://github.com/hetfs/shell-config) |
-| Organization | HETFS LTD.                                               |
-| Document     | README                                                   |
-| Version      | 1.1                                                      |
-| Last Updated | 2026-12-21                                               |
-
-## Supported Shells
-
-The project supports exactly five shells. Adding another requires an explicit architectural decision.
-
-| Shell | Scope |
-| ----- | ----- |
-| [Bash](https://www.gnu.org/software/bash/) | Native Bash configuration and functionality |
-| [Zsh](https://www.zsh.org/) | Native Zsh configuration and functionality |
-| [Fish](https://fishshell.com/) | Native Fish configuration and functionality |
-| [PowerShell](https://github.com/PowerShell/PowerShell) | PowerShell 7+ configuration and functionality |
-| [Nushell](https://www.nushell.sh/) | Native Nushell configuration and functionality |
-
-Platform support is documented and validated independently for each shell. Availability and behavior may differ across Linux, macOS, and Windows.
-
 ## Goals
 
-- **Cross-platform compatibility:** support declared operating systems and environments without assuming identical behavior.
-- **Modular architecture:** organize configuration into maintainable, independently understandable components.
-- **Native-first design:** preserve each shell's syntax, startup model, and native capabilities.
-- **Explicit capability detection:** check for required commands and features before using them.
-- **Minimal dependencies:** avoid unnecessary external tools and runtime requirements.
-- **Safe configuration:** keep shell behavior predictable and avoid destructive operations.
-- **Reproducibility:** make configuration behavior consistent and repeatable.
-- **Automated validation:** test syntax, behavior, compatibility, and regressions.
-- **Clear scope:** stay focused on the five supported shells.
+- **Cross-platform compatibility** — support declared operating systems and environments without assuming identical behavior.
+- **Modular architecture** — organize configuration into maintainable, independently understandable components.
+- **Native-first design** — preserve each shell's syntax, startup model, and native capabilities.
+- **Explicit capability detection** — verify required commands and features before use.
+- **Minimal dependencies** — avoid unnecessary external tools and runtime requirements.
+- **Safe, reproducible configuration** — keep behavior predictable, repeatable, and free of destructive operations.
+- **Automated validation** — test syntax, behavior, compatibility, and regressions.
+- **Clear scope** — stay focused on the five supported shells.
 
 ## Design Principles
 
@@ -101,6 +71,67 @@ Changes are validated against documented requirements. Automated checks cover sy
 - Terminal emulator configuration.
 
 External tools may be detected and integrated when available. Their installation, updates, and native configuration are outside the project's scope.
+
+## Supported Shells
+
+The project supports exactly five shells. Adding another requires an explicit architectural decision.
+
+| Shell | Scope |
+| ----- | ----- |
+| [Bash](https://www.gnu.org/software/bash/) | Native Bash configuration and functionality |
+| [Zsh](https://www.zsh.org/) | Native Zsh configuration and functionality |
+| [Fish](https://fishshell.com/) | Native Fish configuration and functionality |
+| [PowerShell](https://github.com/PowerShell/PowerShell) | PowerShell 7+ configuration and functionality |
+| [Nushell](https://www.nushell.sh/) | Native Nushell configuration and functionality |
+
+Platform support is documented and validated independently for each shell. Availability and behavior may differ across Linux, macOS, and Windows.
+
+## Dependencies
+
+Install the following tools based on your operating system.
+
+### Arch Linux
+
+```bash
+sudo pacman -S zsh eza bat fd fzf zoxide ripgrep
+```
+
+### Ubuntu
+
+```bash
+sudo apt install zsh eza bat fd-find fzf ripgrep
+
+# Install zoxide separately.
+curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
+```
+
+Ubuntu provides `bat` and `fd` under different executable names. Create compatibility symlinks if your configuration expects the standard command names:
+
+```bash
+mkdir -p ~/.local/bin
+
+ln -s "$(command -v batcat)" ~/.local/bin/bat
+ln -s "$(command -v fdfind)" ~/.local/bin/fd
+```
+
+Ensure `~/.local/bin` is included in your `PATH`.
+
+### macOS
+
+```bash
+brew install zsh eza bat fd fzf zoxide ripgrep
+```
+
+### Optional integrations and tools
+
+| Tool | Purpose | Repository |
+| ---- | ------- | ---------- |
+| [eza](https://github.com/eza-community/eza) | Enhanced directory listings | https://github.com/eza-community/eza |
+| [bat](https://github.com/sharkdp/bat) | Syntax-highlighted file viewing | https://github.com/sharkdp/bat |
+| [fd](https://github.com/sharkdp/fd) | Fast file and directory search | https://github.com/sharkdp/fd |
+| [fzf](https://github.com/junegunn/fzf) | Fuzzy finding and shell integration | https://github.com/junegunn/fzf |
+| [zoxide](https://github.com/ajeetdsouza/zoxide) | Interactive directory navigation | https://github.com/ajeetdsouza/zoxide |
+| [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) | Fast recursive text search | https://github.com/BurntSushi/ripgrep |
 
 ## Repository Structure
 
@@ -172,24 +203,20 @@ Before introducing a module or external integration, establish:
 
 Other projects in the HETFS engineering ecosystem:
 
-| Project | Description |
-| ------- | ----------- |
-| [HETFS pwsh-config](https://github.com/hetfs/pwsh-config) | PowerShell configuration and shell environment tooling |
-| [HETFS Neovim Config](https://github.com/hetfs/nvim-config) | Native-first Neovim configuration |
-| [HETFS WezTerm Config](https://github.com/hetfs/wezterm-config) | WezTerm terminal emulator configuration |
+| Project | Description | Repository |
+| ------- | ----------- | ---------- |
+| HETFS pwsh-config | PowerShell configuration and shell environment tooling | https://github.com/hetfs/pwsh-config |
+| HETFS Neovim Config | Native-first Neovim configuration | https://github.com/hetfs/nvim-config |
+| HETFS WezTerm Config | WezTerm terminal emulator configuration | https://github.com/hetfs/wezterm-config |
 
 These projects are maintained independently. Listing them aids discoverability and does not introduce dependencies or expand the scope of HETFS Shell Config.
 
 ## License
 
-The project license will be documented once the licensing decision is finalized.
+[LICENSE](./LICENSE) 
 
 ---
-
-<div align="center">
 
 **Same workflow. Same muscle memory. Any OS.**
 
 HETFS LTD. — Code for a Brighter Future
-
-</div>
