@@ -23,12 +23,11 @@
 
 # --- SSH availability --------------------------------------------------------
 
-command -v ssh >/dev/null 2>&1 || return 0
+type -P ssh >/dev/null 2>&1 || return 0
 
 # --- Idempotency -------------------------------------------------------------
 
 [[ -n ${__HETFS_SSH_ALIASES_LOADED-} ]] && return 0
-__HETFS_SSH_ALIASES_LOADED=1
 
 # --- Configuration defaults --------------------------------------------------
 
@@ -38,6 +37,7 @@ __HETFS_SSH_ALIASES_LOADED=1
 
 # SSH_COMMON_OPTS must be an indexed array when supplied by the user.
 # Accept exported indexed arrays (declare -ax), but reject associative arrays.
+
 __hetfs_ssh_common_opts_declaration=
 
 if declare -p SSH_COMMON_OPTS &>/dev/null; then
@@ -64,34 +64,36 @@ unset __hetfs_ssh_common_opts_declaration
 
 # --- SSH command wrapper -----------------------------------------------------
 
-# Insert configured options before the destination or -- terminator.
-# Explicit command-line options remain first so they take precedence over
-# injected defaults under OpenSSH's first-obtained-value behavior.
+# Inject configured defaults before the destination.
+#
+# OpenSSH generally uses the first obtained value for configuration options.
+# Explicit command-line options are therefore retained before injected
+# defaults. SSH_COMMON_OPTS follows the individual defaults.
+#
+# Unknown options are forwarded unchanged without injecting defaults. This
+# avoids guessing whether an unfamiliar option consumes another argument.
 
 if __hetfs_bash_can_define ssh; then
   ssh() {
-    local -a user_args
-    local -a ssh_args
-    local -a options_with_arguments=(
-      -B -b -c -D -E -e -F -I -i -J -L
-      -l -m -O -o -p -Q -R -S -W -w
-    )
+    local -a user_args=("$@")
+    local -a ssh_args=()
 
     local arg
+    local option
     local value
     local option_key
     local destination=""
-    local insert_index
+    local insert_index=${#user_args[@]}
+    local argument_count=${#user_args[@]}
     local index=0
-    local argument_count
+    local offset
+    local option_length
+    local needs_argument
+    local inject_defaults=1
 
     local has_identity=0
     local has_port=0
     local has_user=0
-
-    user_args=("$@")
-    argument_count=${#user_args[@]}
-    insert_index=$argument_count
 
     while (( index < argument_count )); do
       arg=${user_args[index]}
@@ -107,67 +109,91 @@ if __hetfs_bash_can_define ssh; then
           break
           ;;
 
-        -i|-l|-p|-o)
-          value=${user_args[index + 1]-}
-
-          case $arg in
-            -i)
-              has_identity=1
-              ;;
-            -l)
-              has_user=1
-              ;;
-            -p)
-              has_port=1
-              ;;
-            -o)
-              option_key=${value%%=*}
-              option_key=${option_key,,}
-
-              case $option_key in
-                identityfile) has_identity=1 ;;
-                port) has_port=1 ;;
-                user) has_user=1 ;;
-              esac
-              ;;
-          esac
-
-          index=$((index + 2))
-          continue
-          ;;
-
-        -i?*)
-          has_identity=1
-          ;;
-
-        -l?*)
-          has_user=1
-          ;;
-
-        -p?*)
-          has_port=1
-          ;;
-
-        -o?*)
-          value=${arg#-o}
-          option_key=${value%%=*}
-          option_key=${option_key,,}
-
-          case $option_key in
-            identityfile) has_identity=1 ;;
-            port) has_port=1 ;;
-            user) has_user=1 ;;
-          esac
+        -)
+          destination=$arg
+          insert_index=$index
+          break
           ;;
 
         -*)
-          if [[ " ${options_with_arguments[*]} " == *" $arg "* ]]; then
-            index=$((index + 2))
-          else
-            index=$((index + 1))
-          fi
+          option_length=${#arg}
+          offset=1
 
-          continue
+          while (( offset < option_length )); do
+            option=${arg:offset:1}
+            needs_argument=0
+
+            case $option in
+              # OpenSSH options requiring an argument.
+              B|b|c|D|E|e|F|I|i|J|L|l|m|O|o|P|p|Q|R|S|W|w)
+                needs_argument=1
+                ;;
+
+              # Recognized options without an argument.
+              4|6|A|a|C|f|G|g|K|k|M|N|n|q|s|T|t|V|v|X|x|Y)
+                ;;
+
+              *)
+                inject_defaults=0
+                break 2
+                ;;
+            esac
+
+            if (( needs_argument )); then
+              value=${arg:offset+1}
+
+              # Support both separate and attached argument forms.
+              if [[ -z $value ]]; then
+                if (( index + 1 >= argument_count )); then
+                  printf >&2 \
+                    'HETFS SSH: option -%s requires an argument.\n' \
+                    "$option"
+                  return 2
+                fi
+
+                value=${user_args[index + 1]}
+                index=$((index + 1))
+              fi
+
+              # Detect explicit identity, port, and username settings.
+              case $option in
+                i)
+                  has_identity=1
+                  ;;
+
+                p)
+                  has_port=1
+                  ;;
+
+                l)
+                  has_user=1
+                  ;;
+
+                o)
+                  # Accept IdentityFile=value and IdentityFile value forms.
+                  option_key=${value#"${value%%[![:space:]]*}"}
+                  option_key=${option_key%%[[:space:]=]*}
+                  option_key=${option_key,,}
+
+                  case $option_key in
+                    identityfile) has_identity=1 ;;
+                    port) has_port=1 ;;
+                    user) has_user=1 ;;
+                  esac
+                  ;;
+              esac
+
+              # An argument-taking option consumes the rest of its token.
+              # No further characters in that token are separate options.
+              break
+            fi
+
+            offset=$((offset + 1))
+          done
+
+          if (( ! inject_defaults )); then
+            break
+          fi
           ;;
 
         *)
@@ -180,36 +206,39 @@ if __hetfs_bash_can_define ssh; then
       index=$((index + 1))
     done
 
-    ssh_args=()
+    # Do not guess how unknown options consume arguments.
+    if (( ! inject_defaults )); then
+      command ssh "${user_args[@]}"
+      return $?
+    fi
 
-    # Preserve user arguments before the destination or --.
+    # Preserve explicit options before the destination.
     if (( insert_index > 0 )); then
       ssh_args+=("${user_args[@]:0:insert_index}")
     fi
 
-    # Apply configured identity only when no explicit identity was supplied.
+    # Apply the configured identity only when none was specified.
     if [[ -n $SSH_DEFAULT_IDENTITY ]] && (( ! has_identity )); then
       ssh_args+=(-i "$SSH_DEFAULT_IDENTITY")
     fi
 
-    # Apply configured port only when no explicit port was supplied.
+    # Apply the configured port only when none was specified.
     if [[ -n $SSH_DEFAULT_PORT && $SSH_DEFAULT_PORT != 22 ]] \
       && (( ! has_port )); then
       ssh_args+=(-p "$SSH_DEFAULT_PORT")
     fi
 
-    # Apply the default username when the destination has no explicit user.
-    # Colons are allowed because they can occur in IPv6 destinations.
+    # Apply the configured username when the destination has no user.
     if [[ -n $SSH_DEFAULT_USER ]] \
       && (( ! has_user )) \
       && [[ -n $destination && $destination != -* && $destination != *@* ]]; then
       ssh_args+=(-l "$SSH_DEFAULT_USER")
     fi
 
-    # Common options must precede the destination and --.
+    # Common options follow individual defaults.
     ssh_args+=("${SSH_COMMON_OPTS[@]}")
 
-    # Preserve the destination, -- terminator, and remote command arguments.
+    # Preserve destination, terminator, and remote command arguments.
     if (( insert_index < argument_count )); then
       ssh_args+=("${user_args[@]:insert_index}")
     fi
@@ -235,10 +264,6 @@ if __hetfs_bash_can_define ssh-copy-id-default; then
     if [[ $# -gt 0 && -f $1 ]]; then
       key=$1
       shift
-    elif [[ $# -gt 0 && $1 == -* ]]; then
-      :
-    elif [[ $# -gt 0 ]]; then
-      key="${HOME}/.ssh/id_ed25519.pub"
     fi
 
     if [[ ! -f $key && -z ${SSH_DEFAULT_IDENTITY-} ]]; then
@@ -252,7 +277,7 @@ if __hetfs_bash_can_define ssh-copy-id-default; then
       return 1
     fi
 
-    if ! command -v ssh-copy-id >/dev/null 2>&1; then
+    if ! type -P ssh-copy-id >/dev/null 2>&1; then
       printf >&2 'ssh-copy-id-default: ssh-copy-id is unavailable\n'
       return 127
     fi
@@ -269,7 +294,7 @@ fi
 
 __hetfs_bash_define_alias sshkey 'ssh-copy-id-default'
 
-# --- Remote command helpers --------------------------------------------------
+# --- Remote command helpers -------------------------------------------------
 
 if __hetfs_bash_can_define sshrun; then
   sshrun() {
@@ -400,7 +425,7 @@ if __hetfs_bash_can_define ssh-agent-start; then
     local agent_status
 
     if [[ -n ${SSH_AUTH_SOCK-} ]] \
-      && command -v ssh-add >/dev/null 2>&1; then
+      && type -P ssh-add >/dev/null 2>&1; then
       command ssh-add -l >/dev/null 2>&1
       agent_status=$?
 
@@ -410,7 +435,7 @@ if __hetfs_bash_can_define ssh-agent-start; then
       fi
     fi
 
-    if ! command -v ssh-agent >/dev/null 2>&1; then
+    if ! type -P ssh-agent >/dev/null 2>&1; then
       printf >&2 'ssh-agent-start: ssh-agent is unavailable\n'
       return 127
     fi
@@ -420,6 +445,7 @@ if __hetfs_bash_can_define ssh-agent-start; then
       return 1
     fi
 
+    # ssh-agent -s returns shell assignments for the current process.
     if ! eval "$agent_output" >/dev/null; then
       printf >&2 'ssh-agent-start: failed to initialize agent environment\n'
       return 1
@@ -445,7 +471,7 @@ if __hetfs_bash_can_define ssh-add-default; then
       return 2
     fi
 
-    if ! command -v ssh-add >/dev/null 2>&1; then
+    if ! type -P ssh-add >/dev/null 2>&1; then
       printf >&2 'ssh-add-default: ssh-add is unavailable\n'
       return 127
     fi
@@ -482,7 +508,7 @@ __hetfs_bash_define_alias sshadd 'ssh-add-default'
 
 if __hetfs_bash_can_define sshlist; then
   sshlist() {
-    if ! command -v ssh-add >/dev/null 2>&1; then
+    if ! type -P ssh-add >/dev/null 2>&1; then
       printf >&2 'sshlist: ssh-add is unavailable\n'
       return 127
     fi
@@ -542,8 +568,9 @@ if __hetfs_bash_can_define _ssh_aliases_hosts; then
   __HETFS_SSH_COMPLETION_DEFINED=1
 fi
 
+# `complete` is a Bash builtin, not a function.
 if [[ -n ${__HETFS_SSH_COMPLETION_DEFINED-} ]] \
-  && declare -F complete >/dev/null 2>&1; then
+  && [[ $(type -t complete) == builtin ]]; then
   complete -F _ssh_aliases_hosts sshrun sshroot sshping
 fi
 
@@ -551,7 +578,7 @@ fi
 
 if __hetfs_bash_can_define sshget; then
   sshget() {
-    if ! command -v scp >/dev/null 2>&1; then
+    if ! type -P scp >/dev/null 2>&1; then
       printf >&2 'sshget: scp is unavailable\n'
       return 127
     fi
@@ -561,3 +588,7 @@ if __hetfs_bash_can_define sshget; then
 fi
 
 __hetfs_bash_define_alias sshput 'sshget'
+
+# --- Completion marker -------------------------------------------------------
+
+__HETFS_SSH_ALIASES_LOADED=1
