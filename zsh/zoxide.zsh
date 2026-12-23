@@ -1,24 +1,30 @@
 # HETFS Shell Config — Zoxide integration.
 # SPDX-License-Identifier: MIT
 
-# --- Disable switch ----------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Disable switch
+# ---------------------------------------------------------------------------
 
 [[ -n ${HETFS_ZSH_DISABLE_ZOXIDE-} ]] && return 0
 
-# --- Zoxide availability -----------------------------------------------------
+# ---------------------------------------------------------------------------
+# Zoxide availability
+# ---------------------------------------------------------------------------
 
 (( $+commands[zoxide] )) || return 0
 
-# --- Native Zsh integration --------------------------------------------------
+# ---------------------------------------------------------------------------
+# Native Zsh integration
+# ---------------------------------------------------------------------------
 
 # Preserve existing user-defined navigation commands.
 if (( ! $+commands[z] && ! $+functions[z] &&
       ! $+aliases[z] && ! $+commands[zi] &&
       ! $+functions[zi] && ! $+aliases[zi] )); then
 
-  local _hetfs_zoxide_init
+  typeset _hetfs_zoxide_init
 
-  if _hetfs_zoxide_init="$(zoxide init zsh 2>/dev/null)" &&
+  if _hetfs_zoxide_init="$(command zoxide init zsh 2>/dev/null)" &&
      [[ -n "$_hetfs_zoxide_init" ]]; then
     eval "$_hetfs_zoxide_init"
   fi
@@ -108,6 +114,7 @@ if (( ! $+commands[zc] && ! $+functions[zc] && ! $+aliases[zc] )); then
       return 0
     fi
 
+    # Require a terminal for confirmation.
     if [[ ! -t 0 ]]; then
       print -u2 -- 'Cannot confirm database cleanup without a terminal.'
       return 1
