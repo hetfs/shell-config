@@ -11,9 +11,10 @@ Native Zsh configuration for HETFS Shell Config.
 | `options.zsh` | Shell options |
 | `history.zsh` | Command history |
 | `completion.zsh` | Native completion |
-| `prompt.zsh` | Starship initialization |
-| `zoxide.zsh` | Zoxide integration |
-| `fzf.zsh` | fzf integration |
+| `prompt.zsh` | Native prompt fallback |
+| `starship.zsh` | Starship prompt integration |
+| `zoxide.zsh` | Directory navigation |
+| `fzf.zsh` | Fuzzy finder integration |
 | `eza-aliases.zsh` | eza aliases |
 | `git-aliases.zsh` | Git aliases |
 | `docker-aliases.zsh` | Docker aliases |
@@ -46,11 +47,25 @@ Completion styles enable menu selection and case-insensitive matching.
 
 The SSH module registers host completion for its supported helper commands after native completion has been initialized.
 
+## Prompt
+
+The native prompt module provides a lightweight fallback prompt. Starship is initialized before the native prompt module. When Starship initializes successfully, it becomes the active prompt engine, and the native prompt does not override it.
+
+Prompt controls:
+
+| Variable | Behavior |
+| --- | --- |
+| `HETFS_ZSH_DISABLE_PROMPT=1` | Disable the native prompt |
+| `HETFS_ZSH_DISABLE_STARSHIP=1` | Disable Starship initialization |
+| `HETFS_ZSH_PRESERVE_PROMPT=1` | Preserve an externally configured prompt |
+
+The native prompt does not modify `RPROMPT`.
+
 ## Integrations
 
 | Module | Integration |
 | --- | --- |
-| `prompt.zsh` | Starship prompt |
+| `starship.zsh` | Starship prompt |
 | `zoxide.zsh` | Directory navigation |
 | `fzf.zsh` | Fuzzy finder |
 | `eza-aliases.zsh` | eza command aliases |
