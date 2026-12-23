@@ -6,13 +6,17 @@
 # ---------------------------------------------------------------------------
 
 _hetfs_editor=""
+_hetfs_editor_override_valid=0
 
-# An explicit HETFS override takes precedence when executable.
+# Resolve an explicit override by command name or executable path.
 if [[ -n ${HETFS_EDITOR_OVERRIDE-} ]] &&
-   (( $+commands[$HETFS_EDITOR_OVERRIDE] )); then
+   command -v -- "$HETFS_EDITOR_OVERRIDE" >/dev/null 2>&1; then
   _hetfs_editor=$HETFS_EDITOR_OVERRIDE
-else
-  # Preserve existing editor preferences.
+  _hetfs_editor_override_valid=1
+fi
+
+# Preserve existing editor preferences unless an explicit override is valid.
+if (( ! _hetfs_editor_override_valid )); then
   if [[ -n ${VISUAL-} ]]; then
     _hetfs_editor=$VISUAL
   elif [[ -n ${EDITOR-} ]]; then
@@ -29,7 +33,7 @@ else
       notepad++ \
       notepad
     do
-      if (( $+commands[$_hetfs_editor_candidate] )); then
+      if command -v -- "$_hetfs_editor_candidate" >/dev/null 2>&1; then
         _hetfs_editor=$_hetfs_editor_candidate
         break
       fi
@@ -42,8 +46,7 @@ fi
 # ---------------------------------------------------------------------------
 
 # An explicit override controls both editor variables.
-if [[ -n ${HETFS_EDITOR_OVERRIDE-} ]] &&
-   (( $+commands[$HETFS_EDITOR_OVERRIDE] )); then
+if (( _hetfs_editor_override_valid )); then
   EDITOR=$_hetfs_editor
   VISUAL=$_hetfs_editor
 elif [[ -n $_hetfs_editor ]]; then
@@ -73,4 +76,5 @@ fi
 # ---------------------------------------------------------------------------
 
 unset _hetfs_editor
+unset _hetfs_editor_override_valid
 unset _hetfs_editor_candidate
