@@ -15,25 +15,23 @@
 # No external commands, installation, network access, or filesystem changes.
 # =============================================================================
 
-# ---------------------------------------------------------------------------
-# Disable switch
-# ---------------------------------------------------------------------------
+# --- Disable switch ----------------------------------------------------------
 
 [[ -n ${HETFS_BASH_DISABLE_PROMPT-} ]] && return 0
 
-# ---------------------------------------------------------------------------
-# Prompt ownership
-# ---------------------------------------------------------------------------
-
-# Starship owns the prompt when its integration is active.
-[[ ${HETFS_BASH_PROMPT_ENGINE-} == starship ]] && return 0
+# --- Prompt ownership --------------------------------------------------------
 
 # Preserve an explicitly user-managed prompt.
 [[ -n ${HETFS_BASH_PRESERVE_PROMPT-} ]] && return 0
 
-# ---------------------------------------------------------------------------
-# Terminal colors
-# ---------------------------------------------------------------------------
+# Starship owns the prompt when its integration is active.
+[[ ${HETFS_BASH_PROMPT_ENGINE-} == starship ]] && return 0
+
+# --- Idempotency -------------------------------------------------------------
+
+[[ -n ${__HETFS_BASH_PROMPT_INITIALIZED-} ]] && return 0
+
+# --- Terminal colors ---------------------------------------------------------
 
 if [[ -n ${TERM-} &&
       ${TERM} != dumb &&
@@ -49,15 +47,13 @@ else
   __hetfs_prompt_symbol=''
 fi
 
-# ---------------------------------------------------------------------------
-# Native prompt
-# ---------------------------------------------------------------------------
+# --- Native prompt ------------------------------------------------------------
 
 PS1="${__hetfs_prompt_user}\u@\h${__hetfs_prompt_reset}:${__hetfs_prompt_path}\w${__hetfs_prompt_reset} ${__hetfs_prompt_symbol}\\$ ${__hetfs_prompt_reset}"
 
-# ---------------------------------------------------------------------------
-# Cleanup
-# ---------------------------------------------------------------------------
+__HETFS_BASH_PROMPT_INITIALIZED=1
+
+# --- Cleanup -----------------------------------------------------------------
 
 unset __hetfs_prompt_reset
 unset __hetfs_prompt_user
