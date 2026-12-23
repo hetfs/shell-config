@@ -5,7 +5,6 @@
 # Interactive boundary
 # ---------------------------------------------------------------------------
 
-# Do not configure non-interactive shells.
 [[ -o interactive ]] || return 0
 
 # Set HETFS_ZSH_DISABLE=1 to skip this configuration.
@@ -37,16 +36,15 @@ _hetfs_zsh_load_optional_module() {
 }
 
 # ---------------------------------------------------------------------------
-# Core configuration
+# Required core modules
 # ---------------------------------------------------------------------------
 
-# Required modules must load successfully.
 _hetfs_zsh_load_module options.zsh || return 1
 _hetfs_zsh_load_module history.zsh || return 1
 _hetfs_zsh_load_module completion.zsh || return 1
 
 # ---------------------------------------------------------------------------
-# Native command aliases
+# Optional application aliases
 # ---------------------------------------------------------------------------
 
 _hetfs_zsh_load_optional_module eza-aliases.zsh
@@ -55,12 +53,18 @@ _hetfs_zsh_load_optional_module docker-aliases.zsh
 _hetfs_zsh_load_optional_module ssh-aliases.zsh
 
 # ---------------------------------------------------------------------------
-# Optional command integrations
+# Optional integrations
 # ---------------------------------------------------------------------------
 
 _hetfs_zsh_load_optional_module starship.zsh
 _hetfs_zsh_load_optional_module zoxide.zsh
 _hetfs_zsh_load_optional_module fzf.zsh
+
+# ---------------------------------------------------------------------------
+# Native prompt fallback
+# ---------------------------------------------------------------------------
+
+_hetfs_zsh_load_module prompt.zsh || return 1
 
 # ---------------------------------------------------------------------------
 # Cleanup
