@@ -7,6 +7,9 @@
 
 ZPLUGINDIR="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
 
+# Track successfully initialized plugins across module re-sourcing.
+typeset -gA _HETFS_ZSH_LOADED_PLUGINS
+
 # ---------------------------------------------------------------------------
 # Plugin loader
 # ---------------------------------------------------------------------------
@@ -18,6 +21,9 @@ _hetfs_zsh_load_plugin() {
   local plugin_path="${ZPLUGINDIR}/${plugin}"
   local plugin_file="${plugin_path}/${entrypoint}"
 
+  # Do not initialize the same plugin more than once.
+  (( ${+_HETFS_ZSH_LOADED_PLUGINS[$plugin]} )) && return 0
+
   if [[ ! -d "$plugin_path" ]]; then
     return 0
   fi
@@ -27,7 +33,14 @@ _hetfs_zsh_load_plugin() {
     return 1
   fi
 
-  source "$plugin_file"
+  # Mark the plugin loaded only when sourcing succeeds.
+  if source "$plugin_file"; then
+    _HETFS_ZSH_LOADED_PLUGINS[$plugin]=1
+    return 0
+  fi
+
+  print -u2 -- "HETFS Zsh: failed to initialize plugin: ${plugin}"
+  return 1
 }
 
 # ---------------------------------------------------------------------------
