@@ -9,46 +9,64 @@
 
 # --- Precedence --------------------------------------------------------------
 
-case ${HETFS_CONFIG_PRECEDENCE:-user} in
+__hetfs_bash_requested_precedence=${HETFS_CONFIG_PRECEDENCE:-user}
+
+case $__hetfs_bash_requested_precedence in
   user|hetfs)
-    __HETFS_BASH_CONFIG_PRECEDENCE=${HETFS_CONFIG_PRECEDENCE:-user}
+    __HETFS_BASH_CONFIG_PRECEDENCE=$__hetfs_bash_requested_precedence
     ;;
   *)
     printf >&2 \
       'HETFS Bash: invalid HETFS_CONFIG_PRECEDENCE=%s; using user.\n' \
-      "$HETFS_CONFIG_PRECEDENCE"
+      "$__hetfs_bash_requested_precedence"
+
     __HETFS_BASH_CONFIG_PRECEDENCE=user
     ;;
 esac
+
+unset __hetfs_bash_requested_precedence
 
 # --- Definition checks -------------------------------------------------------
 
 # Return success when HETFS may define or replace the specified name.
 #
-# In user mode, existing aliases and functions are preserved.
-# In hetfs mode, HETFS takes precedence over both.
+# user:
+#   Preserve existing user aliases and functions.
+#
+# hetfs:
+#   Remove conflicting user aliases and functions so HETFS can define them.
 
 __hetfs_bash_can_define() {
-  local name=$1
-  local kind
+  local name=${1-}
+  local has_alias=0
+  local has_function=0
 
-  kind=$(type -t "$name" 2>/dev/null) || kind=
+  [[ -n $name ]] || return 2
+
+  if alias "$name" >/dev/null 2>&1; then
+    has_alias=1
+  fi
+
+  if declare -F "$name" >/dev/null 2>&1; then
+    has_function=1
+  fi
 
   if [[ $__HETFS_BASH_CONFIG_PRECEDENCE == hetfs ]]; then
-    case $kind in
-      alias)
-        unalias "$name" 2>/dev/null || return 1
-        ;;
-      function)
-        unset -f "$name" || return 1
-        ;;
-    esac
+    if (( has_alias )); then
+      unalias "$name" 2>/dev/null || return 1
+    fi
+
+    if (( has_function )); then
+      unset -f "$name" || return 1
+    fi
 
     return 0
   fi
 
-  [[ $kind != alias && $kind != function ]]
+  (( ! has_alias && ! has_function ))
 }
+
+# --- Alias definition --------------------------------------------------------
 
 # Define an alias according to the selected precedence policy.
 #
@@ -65,8 +83,9 @@ __hetfs_bash_define_alias() {
   local name=$1
   local definition=$2
 
-  if [[ ! $name =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
-    printf >&2 'HETFS Bash: invalid alias name: %s\n' "$name"
+  if [[ ! $name =~ ^[a-zA-Z0-9_.-]+$ ]]; then
+    printf >&2 \
+      'HETFS Bash: invalid alias name: %s\n' "$name"
     return 2
   fi
 
