@@ -1,4 +1,3 @@
-
 # shellcheck shell=bash
 # =============================================================================
 # aliases.bash
@@ -21,7 +20,7 @@ if [[ -n ${HETFS_BASH_DISABLE_EZA-} ]] ||
    ! type -P eza >/dev/null 2>&1; then
   case ${OSTYPE-} in
     linux*|msys*|cygwin*|win32*)
-      alias ls='ls --color=auto'
+      __hetfs_bash_define_alias ls 'ls --color=auto'
       ;;
     darwin*|freebsd*|openbsd*|netbsd*)
       export CLICOLOR=1
@@ -30,12 +29,12 @@ if [[ -n ${HETFS_BASH_DISABLE_EZA-} ]] ||
       ;;
   esac
 
-  alias ll='ls -alF'
-  alias la='ls -A'
-  alias l='ls -CF'
+  __hetfs_bash_define_alias ll 'ls -alF'
+  __hetfs_bash_define_alias la 'ls -A'
+  __hetfs_bash_define_alias l 'ls -CF'
 fi
 
 # --- Directory navigation ----------------------------------------------------
 
-alias ..='cd ..'
-alias ...='cd ../..'
+__hetfs_bash_define_alias .. 'cd ..'
+__hetfs_bash_define_alias ... 'cd ../..'
