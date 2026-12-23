@@ -6,25 +6,43 @@
 #
 # Bash programmable completion initialization.
 #
-# Loads an existing system or Homebrew Bash completion script when available.
-# Does not install packages, create files, or modify completion configuration.
+# Responsibilities:
+#   - Load an existing system or Homebrew completion script.
+#   - Avoid repeated initialization.
+#   - Respect POSIX mode.
+#
+# No installation, network access, or filesystem modifications.
 # =============================================================================
 
-# --- Completion initialization -----------------------------------------------
+# --- POSIX compatibility -----------------------------------------------------
 
-if ! shopt -oq posix && [[ -z ${BASH_COMPLETION_VERSINFO+x} ]]; then
-  for __bashrc_completion in \
-    "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh}" \
-    /usr/share/bash-completion/bash_completion \
-    /etc/bash_completion
-  do
-    [[ -n $__bashrc_completion && -r $__bashrc_completion ]] || continue
+shopt -oq posix && return 0
 
-    # shellcheck disable=SC1090
-    . "$__bashrc_completion"
+# --- Existing completion framework ------------------------------------------
+
+[[ -n ${BASH_COMPLETION_VERSINFO+x} ]] && return 0
+
+# --- Idempotency -------------------------------------------------------------
+
+[[ -n ${__HETFS_BASH_COMPLETION_INITIALIZED-} ]] && return 0
+
+# --- Completion discovery ----------------------------------------------------
+
+for __bashrc_completion in \
+  "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh}" \
+  /opt/homebrew/etc/profile.d/bash_completion.sh \
+  /usr/local/etc/profile.d/bash_completion.sh \
+  /usr/share/bash-completion/bash_completion \
+  /etc/bash_completion
+do
+  [[ -n $__bashrc_completion && -r $__bashrc_completion ]] || continue
+
+  # shellcheck disable=SC1090
+  if . "$__bashrc_completion"; then
+    __HETFS_BASH_COMPLETION_INITIALIZED=1
     break
-  done
-fi
+  fi
+done
 
 # --- Cleanup -----------------------------------------------------------------
 
