@@ -76,9 +76,9 @@ alias cpnx='git cherry-pick --no-commit -x'
 # Diff operations
 # ============================================================
 
-alias d='git diff'
+alias gd='git diff'
 alias dd='git diff'
-alias dc='git diff --cached'
+alias gdc='git diff --cached'
 alias ds='git diff --staged'
 alias dwd='git diff --word-diff'
 
