@@ -1,4 +1,4 @@
-# HETFS Shell Config — eza integration.
+# HETFS Shell Config — Eza integration.
 # SPDX-License-Identifier: MIT
 
 # ---------------------------------------------------------------------------
@@ -30,68 +30,78 @@ if [[ -z ${EZA_CONFIG_DIR-} && -n ${HOME-} ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Command helpers
+# Standard directory-listing aliases
 # ---------------------------------------------------------------------------
 
-# List directory contents with icons.
+# Preserve existing user-defined aliases and functions.
+# The external ls executable does not prevent Eza from owning the alias.
+
+if (( ! $+functions[ls] && ! $+aliases[ls] )); then
+  alias ls='eza --icons=auto'
+fi
+
+if (( ! $+commands[ll] && ! $+functions[ll] && ! $+aliases[ll] )); then
+  alias ll='eza -lh --git --icons=auto'
+fi
+
+if (( ! $+commands[la] && ! $+functions[la] && ! $+aliases[la] )); then
+  alias la='eza -lah --git --icons=auto'
+fi
+
+if (( ! $+commands[l] && ! $+functions[l] && ! $+aliases[l] )); then
+  alias l='eza --oneline --icons=auto'
+fi
+
+# ---------------------------------------------------------------------------
+# Additional Eza commands
+# ---------------------------------------------------------------------------
+
 if (( ! $+commands[eza-ls] && ! $+functions[eza-ls] &&
       ! $+aliases[eza-ls] )); then
   function eza-ls {
-    command eza --icons "$@"
+    command eza --icons=auto "$@"
   }
 fi
 
-# Long listing with Git status.
-if (( ! $+commands[ll] && ! $+functions[ll] && ! $+aliases[ll] )); then
-  function ll {
-    command eza -lh --git --icons "$@"
-  }
-fi
-
-# Long listing including hidden files.
-if (( ! $+commands[la] && ! $+functions[la] && ! $+aliases[la] )); then
-  function la {
-    command eza -lah --git --icons "$@"
-  }
-fi
-
-# Tree view limited to two levels.
 if (( ! $+commands[lt] && ! $+functions[lt] && ! $+aliases[lt] )); then
   function lt {
-    command eza --tree --level=2 --icons "$@"
+    command eza --tree --level=2 --icons=auto "$@"
   }
 fi
 
-# Tree view with Git status.
 if (( ! $+commands[treeg] && ! $+functions[treeg] &&
       ! $+aliases[treeg] )); then
   function treeg {
-    command eza --tree --git --icons "$@"
+    command eza --tree --git --icons=auto "$@"
   }
 fi
 
-# Long listing sorted by modification time.
-if (( ! $+commands[llt] && ! $+functions[llt] && ! $+aliases[llt] )); then
+if (( ! $+commands[llt] && ! $+functions[llt] &&
+      ! $+aliases[llt] )); then
   function llt {
-    command eza -lh --git --icons --sort=modified "$@"
+    command eza -lh --git --icons=auto --sort=modified "$@"
   }
 fi
 
-# Long listing sorted by size.
-if (( ! $+commands[lls] && ! $+functions[lls] && ! $+aliases[lls] )); then
+if (( ! $+commands[lls] && ! $+functions[lls] &&
+      ! $+aliases[lls] )); then
   function lls {
-    command eza -lh --git --icons --sort=size "$@"
+    command eza -lh --git --icons=auto --sort=size "$@"
   }
 fi
 
 # List directories only.
-if (( ! $+commands[lsd] && ! $+functions[lsd] && ! $+aliases[lsd] )); then
+if (( ! $+commands[lsd] && ! $+functions[lsd] &&
+      ! $+aliases[lsd] )); then
   function lsd {
-    command eza -D --icons "$@"
+    command eza -D --icons=auto "$@"
   }
 fi
 
-# Display eza installation and configuration information.
+# ---------------------------------------------------------------------------
+# Diagnostics
+# ---------------------------------------------------------------------------
+
 if (( ! $+commands[eza-info] && ! $+functions[eza-info] &&
       ! $+aliases[eza-info] )); then
   function eza-info {
@@ -115,11 +125,10 @@ if (( ! $+commands[eza-info] && ! $+functions[eza-info] &&
   }
 fi
 
-# Run a diagnostic listing.
 if (( ! $+commands[eza-test] && ! $+functions[eza-test] &&
       ! $+aliases[eza-test] )); then
   function eza-test {
-    command eza --icons --git --header "$@"
+    command eza --icons=auto --git --header "$@"
   }
 fi
 
