@@ -11,98 +11,158 @@ Native Zsh configuration for HETFS Shell Config.
 | `options.zsh` | Shell options |
 | `history.zsh` | Command history |
 | `completion.zsh` | Native completion |
-| `prompt.zsh` | Native prompt fallback |
+| `prompt.zsh` | Native fallback prompt |
 | `starship.zsh` | Starship prompt integration |
 | `zoxide.zsh` | Directory navigation |
 | `fzf.zsh` | Fuzzy finder integration |
+| `plugins.zsh` | Optional plugin loading and update command |
 | `eza-aliases.zsh` | eza aliases |
 | `git-aliases.zsh` | Git aliases |
 | `docker-aliases.zsh` | Docker aliases |
 | `ssh-aliases.zsh` | SSH aliases, helpers, and host completion |
-| `plugins.zsh` | Inactive plugin loader and update function |
 
-## Shell Options
+## Startup Behavior
 
-The configuration enables:
+The configuration loads in this order:
 
-- Automatic directory changes (`AUTO_CD`)
-- Disabled terminal bell (`NO_BEEP`)
-- Numeric filename sorting (`NUMERIC_GLOB_SORT`)
+1. Verify that the shell is interactive.
+2. Check the global disable switch.
+3. Load the required core modules.
+4. Load the optional application aliases.
+5. Initialize the optional external-tool integrations.
+6. Load the optional Zsh plugins.
+7. Initialize the native fallback prompt.
+8. Remove the temporary module-loader functions.
 
-## History
+Startup never installs dependencies or requires network access.
 
-History is configured with:
+## Core Features
 
-- Maximum history size: 100,000 entries
-- Maximum saved history: 100,000 entries
-- Shared, appended history
-- Duplicate and leading-space filtering
-- XDG state directory when available; otherwise `~/.zsh_history`
+### Shell Options
 
-## Completion
-
-Native Zsh completion is initialized with `compinit`.
-
-Completion styles enable menu selection and case-insensitive matching.
-
-The SSH module registers host completion for its supported helper commands after native completion has been initialized.
-
-## Prompt
-
-The native prompt module provides a lightweight fallback prompt. Starship is initialized before the native prompt module. When Starship initializes successfully, it becomes the active prompt engine, and the native prompt does not override it.
-
-Prompt controls:
-
-| Variable | Behavior |
+| Option | Effect |
 | --- | --- |
-| `HETFS_ZSH_DISABLE_PROMPT=1` | Disable the native prompt |
-| `HETFS_ZSH_DISABLE_STARSHIP=1` | Disable Starship initialization |
-| `HETFS_ZSH_PRESERVE_PROMPT=1` | Preserve an externally configured prompt |
+| `AUTO_CD` | Change directories by entering a path |
+| `NO_BEEP` | Disable the terminal bell |
+| `NUMERIC_GLOB_SORT` | Sort filenames numerically |
+
+### History
+
+- Up to 100,000 entries in memory and 100,000 saved to disk
+- Shared and appended across sessions
+- Duplicates and commands with a leading space are filtered
+- Stored in the XDG state directory when available, otherwise in `~/.zsh_history`
+
+### Completion
+
+Native completion is initialized with `compinit`, with menu selection and case-insensitive matching enabled.
+
+The SSH module registers host completion for its helper commands after native completion is initialized.
+
+### Prompt
+
+Starship is initialized before the native prompt module. If it initializes successfully, it becomes the active prompt. Otherwise, the lightweight native prompt serves as a fallback.
 
 The native prompt does not modify `RPROMPT`.
 
 ## Integrations
 
-| Module | Integration |
-| --- | --- |
-| `starship.zsh` | Starship prompt |
-| `zoxide.zsh` | Directory navigation |
-| `fzf.zsh` | Fuzzy finder |
-| `eza-aliases.zsh` | eza command aliases |
-| `git-aliases.zsh` | Git command aliases |
-| `docker-aliases.zsh` | Docker command aliases |
-| `ssh-aliases.zsh` | SSH command aliases and helpers |
+Each integration loads only when its executable is available.
 
-Starship, zoxide, and fzf are initialized only when the corresponding executable is available.
-
-The eza aliases are defined only when `eza` is available.
-
-The SSH module loads only when the `ssh` executable is available. It provides SSH defaults, connection helpers, port-forwarding helpers, agent utilities, and host completion.
-
-## Plugins
-
-`plugins.zsh` contains the plugin loader and the `zplugin-update` function.
-
-The configured plugins are:
-
-- `zsh-autosuggestions` — https://github.com/zsh-users/zsh-autosuggestions
-- `zsh-history-substring-search` — https://github.com/zsh-users/zsh-history-substring-search
-- `zsh-vi-mode` — https://github.com/jeffreytse/zsh-vi-mode
-- `fast-syntax-highlighting` — https://github.com/zdharma-continuum/fast-syntax-highlighting
-
-**Current status:** `plugins.zsh` is not sourced by `.zshrc`. Plugin initialization and `zplugin-update` are therefore not part of the active interactive configuration.
+| Module | Requires | Provides |
+| --- | --- | --- |
+| `starship.zsh` | `starship` | Starship prompt |
+| `zoxide.zsh` | `zoxide` | Directory navigation |
+| `fzf.zsh` | `fzf` | Fuzzy finding |
+| `eza-aliases.zsh` | `eza` | eza command aliases |
+| `ssh-aliases.zsh` | `ssh` | Defaults, connection and port-forwarding helpers, agent utilities, and host completion |
 
 ## Aliases
 
-Aliases and helpers are defined in separate native Zsh modules:
+- **Git:** Shell aliases only. They do not modify your Git configuration.
+- **Docker:** Containers, images, networks, volumes, Compose, contexts, and system operations.
+- **SSH:** Connection shortcuts and helpers for common workflows.
+- **eza:** Aliases for file listing.
 
-- `eza-aliases.zsh`
-- `git-aliases.zsh`
-- `docker-aliases.zsh`
-- `ssh-aliases.zsh`
+## Plugins
 
-Git aliases are shell aliases and do not modify Git configuration.
+Plugins are optional. They load after the application integrations and before the native fallback prompt, in this order:
 
-Docker aliases cover containers, images, networks, volumes, Compose, contexts, and system operations.
+| Order | Plugin |
+| --- | --- |
+| 1 | [`zsh-autosuggestions`](https://github.com/zsh-users/zsh-autosuggestions) |
+| 2 | [`zsh-history-substring-search`](https://github.com/zsh-users/zsh-history-substring-search) |
+| 3 | [`zsh-vi-mode`](https://github.com/jeffreytse/zsh-vi-mode) |
+| 4 | [`fast-syntax-highlighting`](https://github.com/zdharma-continuum/fast-syntax-highlighting) |
 
-SSH aliases provide connection shortcuts and supporting helpers for common SSH workflows.
+`fast-syntax-highlighting` loads last because it integrates with Zsh's line editor and other interactive widgets.
+
+### Plugin Directory
+
+The default location is `${ZDOTDIR:-$HOME/.config/zsh}/plugins`. Each plugin directory must match its repository name:
+
+```text
+~/.config/zsh/
+└── plugins/
+    ├── zsh-autosuggestions/
+    ├── zsh-history-substring-search/
+    ├── zsh-vi-mode/
+    └── fast-syntax-highlighting/
+```
+
+### Installation
+
+Plugins must be installed manually:
+
+```zsh
+plugin_dir="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
+mkdir -p "$plugin_dir"
+
+git clone https://github.com/zsh-users/zsh-autosuggestions \
+  "$plugin_dir/zsh-autosuggestions"
+
+git clone https://github.com/zsh-users/zsh-history-substring-search \
+  "$plugin_dir/zsh-history-substring-search"
+
+git clone https://github.com/jeffreytse/zsh-vi-mode \
+  "$plugin_dir/zsh-vi-mode"
+
+git clone https://github.com/zdharma-continuum/fast-syntax-highlighting \
+  "$plugin_dir/fast-syntax-highlighting"
+```
+
+Restart Zsh to load them.
+
+### Updating
+
+```zsh
+zplugin-update
+```
+
+This runs `git pull --ff-only` in each installed plugin repository. It requires Git and an existing plugin directory. Updates never run automatically.
+
+Missing plugin directories are skipped. A missing or unreadable entry point is reported without blocking the rest of the configuration.
+
+## Configuration Controls
+
+Set a variable to `1` to enable its behavior.
+
+| Variable | Behavior |
+| --- | --- |
+| `HETFS_ZSH_DISABLE` | Skip the HETFS interactive configuration |
+| `HETFS_ZSH_DISABLE_PROMPT` | Disable the native prompt |
+| `HETFS_ZSH_DISABLE_STARSHIP` | Disable Starship initialization |
+| `HETFS_ZSH_PRESERVE_PROMPT` | Preserve an externally configured prompt |
+
+## Scope
+
+This directory owns native Zsh configuration and shell-side integrations.
+
+It does **not** own:
+
+- External application configuration
+- Plugin installation or package management
+- Plugin updates during shell startup
+- System-wide shell configuration
+
+External tools and plugins are independently maintained dependencies.
