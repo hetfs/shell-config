@@ -96,6 +96,7 @@ __hetfs_bash_load_optional_module() {
 # ---------------------------------------------------------------------------
 
 __hetfs_bash_load_module environment.bash || return 1
+__hetfs_bash_load_module editor.bash || return 1
 __hetfs_bash_load_module platform.bash || return 1
 __hetfs_bash_load_module path.bash || return 1
 __hetfs_bash_load_module options.bash || return 1
