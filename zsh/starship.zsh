@@ -1,15 +1,23 @@
 # HETFS Shell Config — Starship integration.
 # SPDX-License-Identifier: MIT
 
+# Allow users to disable Starship integration.
 [[ -n ${HETFS_ZSH_DISABLE_STARSHIP-} ]] && return 0
 
-if (( $+commands[starship] )); then
-  local _hetfs_starship_init
+# Do not initialize Starship when it is unavailable.
+(( $+commands[starship] )) || return 0
 
-  if _hetfs_starship_init="$(starship init zsh 2>/dev/null)" &&
-     [[ -n "$_hetfs_starship_init" ]]; then
-    eval "$_hetfs_starship_init"
+# Generate the native Zsh initialization script.
+typeset _hetfs_starship_init
+
+if _hetfs_starship_init="$(command starship init zsh 2>/dev/null)" &&
+   [[ -n "$_hetfs_starship_init" ]]; then
+
+  # Mark Starship as the active prompt engine only after
+  # its initialization script executes successfully.
+  if eval "$_hetfs_starship_init"; then
+    typeset -g HETFS_ZSH_PROMPT_ENGINE=starship
   fi
-
-  unset _hetfs_starship_init
 fi
+
+unset _hetfs_starship_init
