@@ -11,7 +11,7 @@
 #   - Provide Eza listing aliases.
 #   - Provide additional Eza helper commands.
 #   - Respect XDG configuration conventions.
-#   - Preserve existing user-defined commands.
+#   - Respect HETFS configuration precedence.
 #   - Avoid repeated initialization.
 #
 # No installation, network access, or filesystem modifications.
@@ -38,72 +38,55 @@ fi
 
 # --- Listing aliases ---------------------------------------------------------
 
-# Preserve existing user-defined aliases and functions.
-# The standard external ls executable does not prevent Eza integration.
+__hetfs_bash_define_alias ls 'eza --icons=auto'
 
-if ! alias ls >/dev/null 2>&1 &&
-   ! declare -F ls >/dev/null 2>&1; then
-  alias ls='eza --icons=auto'
-fi
+__hetfs_bash_define_alias ll \
+  'eza --icons=auto --long --header --group-directories-first'
 
-if ! command -v ll >/dev/null 2>&1; then
-  alias ll='eza --icons=auto --long --header --group-directories-first'
-fi
+__hetfs_bash_define_alias la \
+  'eza --icons=auto --long --header --group-directories-first --all'
 
-if ! command -v la >/dev/null 2>&1; then
-  alias la='eza --icons=auto --long --header --group-directories-first --all'
-fi
-
-if ! command -v l >/dev/null 2>&1; then
-  alias l='eza --icons=auto --oneline'
-fi
+__hetfs_bash_define_alias l 'eza --icons=auto --oneline'
 
 # --- Command helpers ---------------------------------------------------------
 
-# List directory contents with icons.
-if ! command -v eza-ls >/dev/null 2>&1; then
+if __hetfs_bash_can_define eza-ls; then
   eza-ls() {
     command eza --icons "$@"
   }
 fi
 
-# Tree view limited to two levels.
-if ! command -v lt >/dev/null 2>&1; then
+if __hetfs_bash_can_define lt; then
   lt() {
     command eza --tree --level=2 --icons "$@"
   }
 fi
 
-# Tree view with Git status.
-if ! command -v treeg >/dev/null 2>&1; then
+if __hetfs_bash_can_define treeg; then
   treeg() {
     command eza --tree --git --icons "$@"
   }
 fi
 
-# Long listing sorted by modification time.
-if ! command -v llt >/dev/null 2>&1; then
+if __hetfs_bash_can_define llt; then
   llt() {
     command eza -lh --git --icons --sort=modified "$@"
   }
 fi
 
-# Long listing sorted by size.
-if ! command -v lls >/dev/null 2>&1; then
+if __hetfs_bash_can_define lls; then
   lls() {
     command eza -lh --git --icons --sort=size "$@"
   }
 fi
 
-# List directories only.
-if ! command -v lsd >/dev/null 2>&1; then
+if __hetfs_bash_can_define lsd; then
   lsd() {
     command eza -D --icons "$@"
   }
 fi
 
-# Display Eza installation and configuration information.
-if ! command -v eza-info >/dev/null 2>&1; then
+if __hetfs_bash_can_define eza-info; then
   eza-info() {
     local eza_bin
     local config_dir
@@ -129,8 +112,7 @@ if ! command -v eza-info >/dev/null 2>&1; then
   }
 fi
 
-# Run a diagnostic listing.
-if ! command -v eza-test >/dev/null 2>&1; then
+if __hetfs_bash_can_define eza-test; then
   eza-test() {
     command eza --icons --git --header "$@"
   }
