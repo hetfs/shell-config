@@ -113,6 +113,7 @@ __hetfs_bash_load_module functions.bash || return 1
 # Optional application aliases
 # ---------------------------------------------------------------------------
 
+__hetfs_bash_load_optional_module eza-aliases.bash
 __hetfs_bash_load_optional_module git-aliases.bash
 __hetfs_bash_load_optional_module docker-aliases.bash
 __hetfs_bash_load_optional_module ssh-aliases.bash
