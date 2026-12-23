@@ -1,4 +1,3 @@
-
 # shellcheck shell=bash
 # =============================================================================
 # ssh-aliases.bash
@@ -52,7 +51,7 @@ __HETFS_SSH_ALIASES_LOADED=1
 : "${SSH_DEFAULT_PORT:=22}"
 
 # SSH_COMMON_OPTS must be an array when defined by the user.
-if ! declare -p SSH_COMMON_OPTS >/dev/null 2>&1; then
+if ! declare -p SSH_COMMON_OPTS 2>/dev/null | grep -q '^declare -a'; then
   SSH_COMMON_OPTS=(
     -o "ServerAliveInterval=30"
     -o "ServerAliveCountMax=3"
@@ -63,58 +62,93 @@ fi
 
 # --- SSH command wrapper -----------------------------------------------------
 
-# Apply defaults without overriding explicit command-line settings.
+# Apply configured defaults without consuming or modifying the caller's
+# original arguments.
 #
-# The parser skips arguments consumed by OpenSSH options before identifying
-# the destination. It supports separate and attached forms of -i, -l, -p,
-# and -o, as well as the other common options that consume arguments.
-ssh() {
-  local -a ssh_args
-  local arg value option_key
-  local destination=""
-  local has_identity=0
-  local has_port=0
-  local has_user=0
+# Explicit command-line options are placed before common options so that
+# OpenSSH's first-obtained-value behavior preserves explicit user settings.
+#
+# The parser supports:
+#   - Separate and attached forms of -i, -l, -p and -o.
+#   - Options that consume an additional argument.
+#   - Options before the destination.
+#   - The -- option terminator.
+#
+# SSH_DEFAULT_USER is applied only to a plain host destination. It is not
+# applied to user@host, host:path, or option-only invocations.
 
+ssh() {
+  local -a user_args
+  local -a ssh_args
   local -a options_with_arguments=(
     -B -b -c -D -E -e -F -I -i -J -L
     -l -m -O -o -p -P -R -S -W -w
   )
 
-  ssh_args=("${SSH_COMMON_OPTS[@]}")
+  local arg
+  local value
+  local option_key
+  local destination=""
+  local destination_index=-1
+  local index=0
+  local argument_count
 
-  while (($#)); do
-    arg="$1"
+  local has_identity=0
+  local has_port=0
+  local has_user=0
+
+  user_args=("$@")
+  argument_count=${#user_args[@]}
+
+  while (( index < argument_count )); do
+    arg="${user_args[index]}"
 
     case "$arg" in
       --)
-        shift
-        destination="${1-}"
+        index=$((index + 1))
+
+        if (( index < argument_count )); then
+          destination="${user_args[index]}"
+          destination_index=$index
+        fi
+
         break
         ;;
 
       -i|-l|-p|-o)
         option_key="$arg"
-        shift
-        value="${1-}"
+        index=$((index + 1))
+        value="${user_args[index]-}"
 
         case "$option_key" in
-          -i) has_identity=1 ;;
-          -l) has_user=1 ;;
-          -p) has_port=1 ;;
+          -i)
+            has_identity=1
+            ;;
+          -l)
+            has_user=1
+            ;;
+          -p)
+            has_port=1
+            ;;
           -o)
             option_key="${value%%=*}"
             option_key="${option_key,,}"
 
             case "$option_key" in
-              identityfile) has_identity=1 ;;
-              port) has_port=1 ;;
-              user) has_user=1 ;;
+              identityfile)
+                has_identity=1
+                ;;
+              port)
+                has_port=1
+                ;;
+              user)
+                has_user=1
+                ;;
             esac
             ;;
         esac
 
-        (($#)) && shift
+        index=$((index + 1))
         continue
         ;;
 
@@ -136,48 +170,79 @@ ssh() {
         option_key="${option_key,,}"
 
         case "$option_key" in
-          identityfile) has_identity=1 ;;
-          port) has_port=1 ;;
-          user) has_user=1 ;;
+          identityfile)
+            has_identity=1
+            ;;
+          port)
+            has_port=1
+            ;;
+          user)
+            has_user=1
+            ;;
         esac
         ;;
 
       -*)
         if [[ " ${options_with_arguments[*]} " == *" $arg "* ]]; then
-          shift
-          (($#)) && shift
-          continue
+          index=$((index + 2))
+        else
+          index=$((index + 1))
         fi
-        shift
+
         continue
         ;;
 
       *)
         destination="$arg"
+        destination_index=$index
         break
         ;;
     esac
 
-    shift
+    index=$((index + 1))
   done
 
+  # Keep the original command-line options first. OpenSSH generally uses
+  # the first obtained value for a configuration keyword.
+  ssh_args=()
+
+  if (( destination_index >= 0 )); then
+    ssh_args+=("${user_args[@]:0:destination_index}")
+  else
+    ssh_args=("${user_args[@]}")
+  fi
+
+  # Apply the configured identity only when the caller did not specify one.
   if [[ -n $SSH_DEFAULT_IDENTITY ]] && (( ! has_identity )); then
     ssh_args+=(-i "$SSH_DEFAULT_IDENTITY")
   fi
 
+  # Apply the configured port only when the caller did not specify one.
   if [[ -n $SSH_DEFAULT_PORT && $SSH_DEFAULT_PORT != 22 ]] \
     && (( ! has_port )); then
     ssh_args+=(-p "$SSH_DEFAULT_PORT")
   fi
 
+  # Apply the configured username only to a plain host destination.
   if [[ -n $SSH_DEFAULT_USER ]] \
     && (( ! has_user )) \
-    && [[ -n $destination && $destination != -* \
-      && $destination != *@* && $destination != *:* ]]; then
+    && [[ -n $destination ]] \
+    && [[ $destination != -* ]] \
+    && [[ $destination != *@* ]] \
+    && [[ $destination != *:* ]]; then
     ssh_args+=(-l "$SSH_DEFAULT_USER")
   fi
 
-  command ssh "${ssh_args[@]}" "$@"
+  # Common options follow explicit command-line options. They are inserted
+  # before the destination so they cannot become part of the remote command.
+  if (( destination_index >= 0 )); then
+    ssh_args+=("${SSH_COMMON_OPTS[@]}")
+    ssh_args+=("${user_args[@]:destination_index}")
+  else
+    ssh_args+=("${SSH_COMMON_OPTS[@]}")
+  fi
+
+  command ssh "${ssh_args[@]}"
 }
 
 # --- Connection aliases ------------------------------------------------------
@@ -385,8 +450,9 @@ ssh-agent-start() {
 alias sshagent='ssh-agent-start'
 
 ssh-add-default() {
-  local key="${1:-${HOME}/.ssh/id_ed25519}"
+  local key="${1:-${SSH_DEFAULT_IDENTITY:-${HOME}/.ssh/id_ed25519}}"
 
+  [[ -f $key ]] || key="${HOME}/.ssh/id_ed25519"
   [[ -f $key ]] || key="${HOME}/.ssh/id_rsa"
 
   if [[ ! -f $key ]]; then
