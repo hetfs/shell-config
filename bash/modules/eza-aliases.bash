@@ -11,6 +11,7 @@
 #   - Provide Eza listing aliases.
 #   - Provide additional Eza helper commands.
 #   - Respect XDG configuration conventions.
+#   - Preserve existing user-defined commands.
 #   - Avoid repeated initialization.
 #
 # No installation, network access, or filesystem modifications.
@@ -37,10 +38,25 @@ fi
 
 # --- Listing aliases ---------------------------------------------------------
 
-alias ls='eza --icons=auto'
-alias ll='eza --icons=auto --long --header --group-directories-first'
-alias la='eza --icons=auto --long --header --group-directories-first --all'
-alias l='eza --icons=auto --oneline'
+# Preserve existing user-defined aliases and functions.
+# The standard external ls executable does not prevent Eza integration.
+
+if ! alias ls >/dev/null 2>&1 &&
+   ! declare -F ls >/dev/null 2>&1; then
+  alias ls='eza --icons=auto'
+fi
+
+if ! command -v ll >/dev/null 2>&1; then
+  alias ll='eza --icons=auto --long --header --group-directories-first'
+fi
+
+if ! command -v la >/dev/null 2>&1; then
+  alias la='eza --icons=auto --long --header --group-directories-first --all'
+fi
+
+if ! command -v l >/dev/null 2>&1; then
+  alias l='eza --icons=auto --oneline'
+fi
 
 # --- Command helpers ---------------------------------------------------------
 
@@ -99,6 +115,7 @@ if ! command -v eza-info >/dev/null 2>&1; then
 
     printf 'Executable: %s\n' "$eza_bin"
     printf 'Version:    '
+
     command eza --version || return 1
 
     printf 'Config:     %s\n' "$config_dir"
