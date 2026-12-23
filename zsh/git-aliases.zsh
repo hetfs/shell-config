@@ -103,8 +103,9 @@ alias gn='git grep -n'
 # Log operations
 # ============================================================
 
-alias l='git log'
-alias lo='git log --oneline'
+# Keep l and ll available for eza directory listings.
+alias gl='git log'
+alias glo='git log --oneline'
 alias lor='git log --oneline --reverse'
 alias lp='git log --patch'
 alias lfp='git log --first-parent'
@@ -112,7 +113,7 @@ alias lto='git log --topo-order'
 
 alias lg="git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
 
-alias ll="git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
+alias gll="git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
 
 alias heads='git log --oneline --decorate'
 
@@ -235,7 +236,7 @@ alias inbound='git log .."@{upstream}"'
 alias outbound='git log "@{upstream}"..'
 alias last-tag='git describe --tags --abbrev=0'
 alias last-tagged='git describe --tags --abbrev=0 --always'
-alias refs-by-date='git for-each-ref --sort=-committerdate --format=%(refname:short)'
+alias refs-by-date="git for-each-ref --sort=-committerdate --format='%(refname:short)'"
 
 # ============================================================
 # Workflow operations
