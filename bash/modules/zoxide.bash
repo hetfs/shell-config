@@ -31,18 +31,31 @@ type -P zoxide >/dev/null 2>&1 || return 0
 
 # --- Native Bash integration -------------------------------------------------
 
+__hetfs_bash_zoxide_initialized=0
+
 # Preserve existing z and zi commands rather than replacing user definitions.
-if ! command -v z >/dev/null 2>&1 &&
-   ! command -v zi >/dev/null 2>&1; then
+# If either command already exists, skip native initialization intentionally.
+if command -v z >/dev/null 2>&1 ||
+   command -v zi >/dev/null 2>&1; then
+  __hetfs_bash_zoxide_initialized=1
+else
+  # Generate the native integration.
+  if __hetfs_zoxide_init="$(command zoxide init bash 2>/dev/null)" &&
+     [[ -n $__hetfs_zoxide_init ]]; then
 
-  __hetfs_zoxide_init="$(command zoxide init bash 2>/dev/null)"
-
-  if [[ -n $__hetfs_zoxide_init ]]; then
-    eval "$__hetfs_zoxide_init"
+    # Validate generated Bash syntax before evaluating it.
+    if printf '%s\n' "$__hetfs_zoxide_init" | bash -n &&
+       eval "$__hetfs_zoxide_init"; then
+      __hetfs_bash_zoxide_initialized=1
+    else
+      printf 'HETFS: Zoxide Bash initialization failed.\n' >&2
+    fi
+  else
+    printf 'HETFS: Unable to generate Zoxide Bash initialization.\n' >&2
   fi
-
-  unset __hetfs_zoxide_init
 fi
+
+unset __hetfs_zoxide_init
 
 # ---------------------------------------------------------------------------
 # Helper commands
@@ -160,4 +173,10 @@ fi
 
 # --- Completion marker -------------------------------------------------------
 
-__HETFS_BASH_ZOXIDE_LOADED=1
+# Mark the module loaded only after successful native initialization
+# or an intentional skip because z or zi already exists.
+if (( __hetfs_bash_zoxide_initialized )); then
+  __HETFS_BASH_ZOXIDE_LOADED=1
+fi
+
+unset __hetfs_bash_zoxide_initialized
