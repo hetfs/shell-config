@@ -11,6 +11,7 @@
 # Extension points:
 #   - ~/.config/bash/local.bash
 #   - HETFS_BASH_DISABLE=1
+#   - HETFS_CONFIG_PRECEDENCE=user|hetfs
 #
 # =============================================================================
 
@@ -27,7 +28,9 @@ esac
 # Escape hatch
 # ---------------------------------------------------------------------------
 
-[[ -n ${HETFS_BASH_DISABLE-} ]] && return 0
+if [[ -n ${HETFS_BASH_DISABLE-} || -n ${BASHRC_DISABLE-} ]]; then
+  return 0
+fi
 
 # ---------------------------------------------------------------------------
 # Bash version
@@ -58,6 +61,8 @@ __hetfs_bash_modules_dir="$__hetfs_bash_dir/modules"
 __hetfs_bash_load_module() {
   local module="$1"
   local module_file="$__hetfs_bash_modules_dir/$module"
+  local aliases_were_enabled=0
+  local module_status=0
 
   if [[ ! -f $module_file || ! -r $module_file ]]; then
     printf >&2 '.bashrc: required module is missing or unreadable: %s\n' \
@@ -65,8 +70,21 @@ __hetfs_bash_load_module() {
     return 1
   fi
 
+  if shopt -q expand_aliases; then
+    aliases_were_enabled=1
+  fi
+
+  # Prevent existing aliases from expanding while Bash parses module code.
+  shopt -u expand_aliases
+
   # shellcheck disable=SC1090
-  if ! . "$module_file"; then
+  . "$module_file" || module_status=$?
+
+  if (( aliases_were_enabled )); then
+    shopt -s expand_aliases
+  fi
+
+  if (( module_status != 0 )); then
     printf >&2 '.bashrc: required module failed to load: %s\n' \
       "$module_file"
     return 1
@@ -80,16 +98,36 @@ __hetfs_bash_load_module() {
 __hetfs_bash_load_optional_module() {
   local module="$1"
   local module_file="$__hetfs_bash_modules_dir/$module"
+  local aliases_were_enabled=0
+  local module_status=0
 
   [[ -f $module_file && -r $module_file ]] || return 0
 
+  if shopt -q expand_aliases; then
+    aliases_were_enabled=1
+  fi
+
+  shopt -u expand_aliases
+
   # shellcheck disable=SC1090
-  if ! . "$module_file"; then
+  . "$module_file" || module_status=$?
+
+  if (( aliases_were_enabled )); then
+    shopt -s expand_aliases
+  fi
+
+  if (( module_status != 0 )); then
     printf >&2 '.bashrc: optional module failed to load: %s\n' \
       "$module_file"
     return 0
   fi
 }
+
+# ---------------------------------------------------------------------------
+# Configuration ownership
+# ---------------------------------------------------------------------------
+
+__hetfs_bash_load_module ownership.bash || return 1
 
 # ---------------------------------------------------------------------------
 # Core modules
