@@ -8,7 +8,7 @@
 #
 # Responsibilities:
 #   - Identify the operating system.
-#   - Detect WSL, MSYS2, Cygwin, and Git Bash environments.
+#   - Detect WSL, MSYS, and Cygwin environments.
 #   - Expose platform information through shell variables.
 #
 # No external commands, network access, or filesystem modifications.
@@ -25,10 +25,7 @@ case ${OSTYPE-} in
   darwin*)
     HETFS_OS=macos
     ;;
-  msys*)
-    HETFS_OS=windows
-    ;;
-  cygwin*)
+  msys*|cygwin*)
     HETFS_OS=windows
     ;;
   *)
@@ -57,24 +54,15 @@ case ${OSTYPE-} in
     elif [[ -r /proc/sys/kernel/osrelease ]]; then
       IFS= read -r __hetfs_kernel_release \
         < /proc/sys/kernel/osrelease || :
+
       if [[ ${__hetfs_kernel_release,,} == *microsoft* ]]; then
         HETFS_ENVIRONMENT=wsl
       fi
+
       unset __hetfs_kernel_release
     fi
     ;;
 esac
-
-# Git Bash runs on MSYS but can be distinguished by its environment.
-if [[ ${OSTYPE-} == msys* &&
-      -n ${MSYSTEM-} &&
-      ${MSYSTEM} == * ]]; then
-  case ${MSYSTEM} in
-    MINGW*|UCRT*|CLANG*)
-      HETFS_ENVIRONMENT=git-bash
-      ;;
-  esac
-fi
 
 # ---------------------------------------------------------------------------
 # Export platform information
