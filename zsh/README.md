@@ -1,6 +1,15 @@
 # HETFS Shell Config: Zsh
 
-A modular, predictable interactive Zsh environment with native configuration, optional integrations, and user-owned customization.
+A modular, predictable interactive Zsh environment with native configuration and optional integrations.
+
+## Overview
+
+- Native Zsh startup behavior
+- Environment bootstrap kept separate from interactive initialization
+- Focused modules with clear responsibilities
+- Optional integrations that fail gracefully
+- Existing user commands and settings preserved
+- No installation, directory creation, or network access during startup
 
 ## Requirements
 
@@ -8,30 +17,21 @@ A modular, predictable interactive Zsh environment with native configuration, op
 | --- | --- |
 | Zsh | Required |
 | Home directory | Required for default configuration paths |
-| Git | Needed only to install or update plugins |
+| Bash | Required to run `setup-zsh.sh` |
+| Git | Required to install or update plugins |
 
-External applications and plugins are optional and are skipped when unavailable or disabled.
+External applications and plugins are optional. They are skipped when unavailable or disabled.
 
 ## Directory Structure
 
 ```text
-zsh/
-├── .zshenv
-├── .zshrc
-├── editor.zsh
-├── options.zsh
-├── history.zsh
-├── completion.zsh
-├── aliases.zsh
-├── eza-aliases.zsh
-├── git-aliases.zsh
-├── docker-aliases.zsh
-├── ssh-aliases.zsh
-├── starship.zsh
-├── zoxide.zsh
-├── fzf.zsh
-├── plugins.zsh
-└── prompt.zsh
+shell-config/
+├── zsh/
+│   ├── .zshenv
+│   ├── .zshrc
+│   └── *.zsh
+├── setup-zsh.sh
+└── README.md
 ```
 
 | File | Responsibility |
@@ -53,32 +53,61 @@ zsh/
 | `plugins.zsh` | Plugin loading and updates |
 | `prompt.zsh` | Native fallback prompt |
 
+## Installation
+
+### 1. Provision the State Directory
+
+From the repository root:
+
+```bash
+bash setup-zsh.sh
+```
+
+The script:
+
+1. Validates `HOME` and resolves the XDG state directory.
+2. Creates the `zsh` state directory with `700` permissions.
+3. Copies `~/.zsh_history` there if no destination history exists, with `600` permissions.
+
+The destination is `${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history`. Migration is a copy, not a merge: existing history is never overwritten, and the original file is left untouched. The script is safe to run again.
+
+### 2. Deploy the Configuration
+
+Back up existing startup files, then copy or link:
+
+| Repository file | Destination |
+| --- | --- |
+| `zsh/.zshenv` | `~/.zshenv` |
+| `zsh/.zshrc` | `~/.config/zsh/.zshrc` |
+| `zsh/*.zsh` | `~/.config/zsh/` |
+
+If you set `XDG_CONFIG_HOME` or `ZDOTDIR`, adjust the destinations to match.
+
 ## Startup Behavior
 
 ### Environment Bootstrap
 
-`.zshenv` runs for every Zsh invocation, including non-interactive shells. It:
+`.zshenv` runs for every Zsh invocation, including scripts, so keep it minimal. It:
 
-- Sets XDG directory defaults when `HOME` is available
-- Sets `ZDOTDIR` to the XDG Zsh directory if unset
-- Adds `~/.local/bin` to `PATH` if the directory exists
+- Sets XDG defaults when `HOME` is available
+- Sets `ZDOTDIR` to `$XDG_CONFIG_HOME/zsh` if unset
+- Adds `~/.local/bin` to `PATH` once, if the directory exists
 - Preserves explicitly configured values
-- Creates no directories and performs no network operations
 
 ### Interactive Initialization
 
 `.zshrc` loads in this order:
 
-1. Verify that the shell is interactive.
-2. Check the global disable switch.
+1. Check that the shell is interactive.
+2. Check `HETFS_ZSH_DISABLE`.
 3. Load core modules: editor, options, history, completion.
 4. Load aliases: eza, general, Git, Docker, SSH.
 5. Initialize integrations: Starship, zoxide, fzf.
 6. Load plugins.
-7. Initialize the native fallback prompt.
+7. Initialize the fallback prompt.
 8. Remove temporary loader functions.
 
-Editor preferences are set first. eza loads before the general aliases so it can own the listing commands.
+If a core module is missing, unreadable, or fails, initialization stops. A missing optional module is skipped, and an optional failure does not block startup.
 
 ## Core Features
 
@@ -89,9 +118,9 @@ Editor preferences are set first. eza loads before the general aliases so it can
 1. A valid `HETFS_EDITOR_OVERRIDE`
 2. An existing `VISUAL`
 3. An existing `EDITOR`
-4. The first available fallback: `nvim`, `vim`, `vi`, `code`, `codium`, `nano`, `micro`, `notepad++`, `notepad`
+4. The first available of `nvim`, `vim`, `vi`, `code`, `codium`, `nano`, `micro`, `notepad++`, `notepad`
 
-A valid override sets both variables. Otherwise, existing values are preserved and missing ones filled. When Neovim is selected and `vim` is not defined, a `vim` alias is added.
+A valid override sets both variables. Otherwise, existing values are preserved and missing ones filled. When Neovim is selected and `vim` is undefined, a `vim` alias is added.
 
 ```zsh
 export HETFS_EDITOR_OVERRIDE=nvim   # command name or executable path
@@ -108,21 +137,20 @@ export HETFS_EDITOR_OVERRIDE=nvim   # command name or executable path
 ### History
 
 - Up to 100,000 entries in memory and on disk
-- Shared and appended across sessions
-- Duplicates and commands starting with a space are filtered
-- Duplicates are managed when limits are reached
+- Appended and shared across sessions
+- Duplicates and commands starting with a space filtered
 
-History is stored in `$XDG_STATE_HOME/zsh/history` if that directory exists and is writable, otherwise in `~/.zsh_history`.
+The XDG history file is used only if its directory exists and is writable. Otherwise, Zsh uses `~/.zsh_history`.
 
 ### Completion
 
-`compinit` provides menu selection and case-insensitive matching. Previously initialized completion is respected, and state is cached in the XDG cache directory when writable. SSH host completion is registered afterward.
+Native completion offers menu selection and case-insensitive matching. It respects previously initialized completion, avoids repeat initialization, and registers SSH hosts. It caches in the XDG cache directory only if that already exists and is writable.
 
 ## Aliases
 
-Alias modules provide shell shortcuts only. Existing user-defined commands, functions, and aliases are preserved.
+Alias modules provide shortcuts only and preserve user-defined commands, functions, and aliases.
 
-### General and eza
+### Directory Listing
 
 | Alias | With eza | Fallback |
 | --- | --- | --- |
@@ -131,7 +159,7 @@ Alias modules provide shell shortcuts only. Existing user-defined commands, func
 | `la` | Detailed, including hidden | Include hidden |
 | `l` | One entry per line | Compact |
 
-`aliases.zsh` also provides `..` and `...` for moving up directories.
+`..` and `...` move up one and two directories.
 
 | eza helper | Purpose |
 | --- | --- |
@@ -141,30 +169,25 @@ Alias modules provide shell shortcuts only. Existing user-defined commands, func
 | `llt` | Sort by modification time |
 | `lls` | Sort by size |
 | `lsd` | Directories only |
-| `eza-info` | Executable, version, and configuration details |
-| `eza-test` | Listing with diagnostic options |
+| `eza-info` | Version and configuration details |
+| `eza-test` | Diagnostic listing |
 
 ### Git and Docker
 
-- **Git:** Shortcuts only, with no changes to Git configuration, pager, or editor settings.
+- **Git:** Shortcuts only, with no changes to Git configuration.
 - **Docker:** Containers, images, networks, volumes, Compose, contexts, and system operations.
 
 ### SSH
 
-Requires the OpenSSH client. It provides:
-
-- Configurable defaults and a wrapper that applies them
-- Connection shortcuts and checks
-- Public-key distribution, remote commands, tunneling, and SCP helpers
-- Effective configuration inspection and host discovery
-- Agent and key management
-- Completion for supported helpers
+Requires the OpenSSH client. Provides configurable defaults, connection shortcuts and checks, public-key distribution, remote commands, tunneling, SCP helpers, host discovery, configuration inspection, key management, and completion.
 
 `ssh-copy-id`, `ssh-agent`, `ssh-add`, and `scp` are optional. Startup never starts an agent, generates keys, edits SSH configuration, or opens connections.
 
-## Zoxide
+## Integrations
 
-Existing `z` and `zi` definitions are preserved.
+### Zoxide
+
+If `z` or `zi` already exists, native zoxide initialization is skipped.
 
 | Command | Purpose |
 | --- | --- |
@@ -172,28 +195,28 @@ Existing `z` and `zi` definitions are preserved.
 | `zq` | Query matches |
 | `zl` | List matches |
 | `zr` | Remove a directory |
-| `zc` | Clear the database (interactive confirmation required) |
+| `zc` | Clear the database (requires a terminal and confirmation) |
 
-## Prompt
+### fzf
 
-Starship initializes first. It is marked as the active prompt engine only if it is enabled, installed, and initializes successfully. Otherwise, the native prompt is used. The native prompt does not modify `RPROMPT`.
+Uses `fzf --zsh` to generate the integration and avoids repeat initialization.
+
+### Prompt
+
+Starship initializes first and becomes active only if enabled, installed, and successful. Otherwise, `prompt.zsh` provides the native prompt, which never modifies `RPROMPT`.
 
 ## Plugins
 
-Plugins load after integrations and before the fallback prompt:
+Plugins load in this order:
 
-| Order | Plugin |
-| --- | --- |
-| 1 | [`zsh-autosuggestions`](https://github.com/zsh-users/zsh-autosuggestions) |
-| 2 | [`zsh-history-substring-search`](https://github.com/zsh-users/zsh-history-substring-search) |
-| 3 | [`zsh-vi-mode`](https://github.com/jeffreytse/zsh-vi-mode) |
-| 4 | [`fast-syntax-highlighting`](https://github.com/zdharma-continuum/fast-syntax-highlighting) |
-
-`fast-syntax-highlighting` loads last because it integrates with Zsh's line editor and widgets.
+1. [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions)
+2. [zsh-history-substring-search](https://github.com/zsh-users/zsh-history-substring-search)
+3. [zsh-vi-mode](https://github.com/jeffreytse/zsh-vi-mode)
+4. [fast-syntax-highlighting](https://github.com/zdharma-continuum/fast-syntax-highlighting)
 
 ### Installation
 
-Install plugins manually. Directory names must match repository names.
+Install manually, keeping directory names identical to repository names:
 
 ```zsh
 plugin_dir="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
@@ -217,51 +240,35 @@ Restart Zsh to load them.
 zplugin-update
 ```
 
-This runs `git pull --ff-only` in each installed plugin repository. Updates never run automatically. Missing plugins are skipped, and unreadable entry points are reported without blocking startup.
+This runs `git pull --ff-only` in each installed plugin. Updates never run automatically. Missing plugins are skipped, and load failures are reported without blocking the others.
 
 ## Configuration Controls
 
 | Variable | Behavior when set |
 | --- | --- |
-| `HETFS_ZSH_DISABLE` | Skip the interactive configuration (any non-empty value) |
-| `HETFS_EDITOR_OVERRIDE` | Use the specified editor, if it resolves |
+| `HETFS_ZSH_DISABLE` | Skip interactive configuration (`.zshenv` still runs) |
+| `HETFS_EDITOR_OVERRIDE` | Use the specified editor |
 | `HETFS_ZSH_DISABLE_PROMPT` | Disable the native prompt |
+| `HETFS_ZSH_PRESERVE_PROMPT` | Keep an external prompt |
 | `HETFS_ZSH_DISABLE_STARSHIP` | Disable Starship |
 | `HETFS_ZSH_DISABLE_ZOXIDE` | Disable zoxide |
-| `HETFS_ZSH_DISABLE_EZA` | Disable eza integration |
-| `HETFS_ZSH_PRESERVE_PROMPT` | Keep an externally configured prompt |
-
-```zsh
-export HETFS_ZSH_DISABLE_EZA=1
-unset HETFS_ZSH_DISABLE_EZA   # restore the default
-```
+| `HETFS_ZSH_DISABLE_EZA` | Disable eza |
+| `HETFS_ZSH_DISABLE_FZF` | Disable fzf |
 
 ## Ownership and Scope
 
-HETFS owns `zsh/.zshenv`, `zsh/.zshrc`, `zsh/*.zsh`, and its shell-side integrations.
-
-It does not own external application or terminal configuration, plugin installation or package management, or system-wide shell configuration. Plugins remain independently maintained upstream projects.
+HETFS owns `zsh/`, `setup-zsh.sh`, and the shell-side integrations. It does not own application or terminal configuration, package management, plugin maintenance, or system-wide shell settings.
 
 ## Development and Validation
 
-```zsh
+```bash
 zsh -n zsh/.zshenv
 zsh -n zsh/.zshrc
 find zsh -type f -name '*.zsh' -print0 | xargs -0 -r -n 1 zsh -n
+bash -n setup-zsh.sh
 ```
 
-Changes must preserve:
-
-- Native startup and completion behavior
-- Separation of bootstrap and interactive initialization
-- Required and optional module boundaries
-- Repeat-sourcing safety
-- User commands, aliases, editor preferences, and configuration
-- Starship and native prompt coordination
-- Plugin load order
-- No automatic installation or network access during startup
-
-Run the Zsh startup regression suite when the project has it enabled.
+Changes must preserve native startup behavior, module boundaries, repeat-sourcing safety, user settings, prompt coordination, plugin order, and safe history migration. Run the Zsh startup regression suite when enabled.
 
 ## Design Principle
 
