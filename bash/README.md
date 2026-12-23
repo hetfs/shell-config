@@ -4,16 +4,13 @@ A modular Bash configuration for consistent, predictable interactive shells. It 
 
 ## Overview
 
-Shell initialization is split into focused modules, each with a single responsibility. This makes the configuration easier to maintain, extend, test, and troubleshoot.
-
-`.bashrc` is the single entry point. The implementation follows these principles:
+`.bashrc` is the single entry point. Initialization is split into focused modules, following these principles:
 
 - Modular design with clear ownership boundaries
 - Interactive-only initialization
-- No installation, package management, or network access during startup
-- No destructive startup operations
+- No installation, network access, or destructive operations during startup
 - Optional integrations that fail gracefully
-- Support for user-owned local overrides
+- User-owned local overrides
 - Compatibility with native Bash startup behavior
 
 ## Requirements
@@ -24,130 +21,151 @@ Shell initialization is split into focused modules, each with a single responsib
 | Operating system | Linux, macOS, WSL, or MSYS |
 | Home directory | Required for the default local configuration path |
 
-External applications are optional. HETFS does not install or update them.
+External applications are optional.
+
+## Installation
+
+Back up your existing startup files, then make the repository's `.bashrc` your Bash configuration entry point. On macOS, set up a supported Bash version first.
+
+### macOS
+
+The system Bash (3.2) does not meet the 4.4+ requirement. The setup script installs or upgrades Bash through Homebrew and makes it your login shell.
+
+**Prerequisites:**
+
+- [Homebrew](https://brew.sh)
+- A regular user account with `sudo` access
+
+From the repository root, run the script **without** `sudo`:
+
+```bash
+bash scripts/macos/setup-bash.sh
+```
+
+The script:
+
+1. Checks the operating system and user, then locates Homebrew.
+2. Updates Homebrew and installs or upgrades Bash.
+3. Confirms that the installed version is 4.4 or newer.
+4. Adds the new Bash to `/etc/shells` if needed.
+5. Adds a managed block to your login profile.
+6. Changes your login shell if needed.
+
+#### Login Profile
+
+The script uses the first existing file from this list, or creates `~/.bash_profile`:
+
+1. `~/.bash_profile`
+2. `~/.bash_login`
+3. `~/.profile`
+
+The managed block sits between these markers:
+
+```bash
+# >>> HETFS macOS Bash >>>
+# <<< HETFS macOS Bash <<<
+```
+
+It initializes Homebrew and sources `~/.bashrc`, unless an existing source line is detected. Existing profiles are backed up with a timestamp before the block is added. If the block already exists, the profile is left unchanged.
+
+#### Verify
+
+Open a new terminal window and run:
+
+```bash
+echo "$SHELL"
+echo "$BASH_VERSION"
+```
+
+`$SHELL` is typically `/opt/homebrew/bin/bash` on Apple Silicon or `/usr/local/bin/bash` on Intel.
+
+#### Revert
+
+To return to the macOS default shell:
+
+```bash
+chsh -s /bin/zsh
+```
+
+This does not remove Homebrew Bash, its `/etc/shells` entry, or the profile block.
 
 ## Directory Structure
 
 ```text
-bash/
-├── .bashrc
-└── modules/
-    ├── environment.bash
-    ├── editor.bash
-    ├── platform.bash
-    ├── path.bash
-    ├── options.bash
-    ├── history.bash
-    ├── completion.bash
-    ├── aliases.bash
-    ├── functions.bash
-    ├── eza-aliases.bash
-    ├── git-aliases.bash
-    ├── docker-aliases.bash
-    ├── ssh-aliases.bash
-    ├── fzf.bash
-    ├── zoxide.bash
-    ├── starship.bash
-    └── prompt.bash
+.
+├── bash/
+│   ├── .bashrc
+│   └── modules/
+│       └── *.bash
+└── scripts/
+    └── macos/
+        └── setup-bash.sh
 ```
-
-All modules live in the flat `modules/` directory.
 
 ## Modules
 
-### Core (required)
+| Group | Module | Responsibility |
+| --- | --- | --- |
+| Core | `environment.bash` | Environment variables and XDG defaults |
+| Core | `editor.bash` | Editor resolution |
+| Core | `platform.bash` | Platform detection and behavior |
+| Core | `path.bash` | Executable search path |
+| Core | `options.bash` | Shell options |
+| Core | `history.bash` | Command history |
+| Core | `completion.bash` | Native completion |
+| Utility | `aliases.bash` | General aliases and listing fallbacks |
+| Utility | `functions.bash` | Reusable functions |
+| Application | `eza-aliases.bash` | eza aliases and helpers |
+| Application | `git-aliases.bash` | Git aliases |
+| Application | `docker-aliases.bash` | Docker and Compose aliases |
+| Application | `ssh-aliases.bash` | SSH aliases |
+| Integration | `fzf.bash` | Fuzzy finding |
+| Integration | `zoxide.bash` | Directory navigation |
+| Integration | `starship.bash` | Starship prompt |
+| Prompt | `prompt.bash` | Native fallback prompt |
 
-| Module | Responsibility |
-| --- | --- |
-| `environment.bash` | Standard environment variables and XDG defaults |
-| `editor.bash` | Editor resolution and export |
-| `platform.bash` | Platform detection and platform-specific behavior |
-| `path.bash` | Executable search path |
-| `options.bash` | Shell options |
-| `history.bash` | Command history |
-| `completion.bash` | Native completion |
-
-### General Utilities
-
-| Module | Responsibility |
-| --- | --- |
-| `aliases.bash` | General-purpose aliases |
-| `functions.bash` | Reusable shell functions |
-
-### Application Aliases
-
-| Module | Responsibility |
-| --- | --- |
-| `eza-aliases.bash` | eza directory-listing aliases and helpers |
-| `git-aliases.bash` | Git aliases |
-| `docker-aliases.bash` | Docker and Docker Compose aliases |
-| `ssh-aliases.bash` | SSH aliases |
-
-These modules provide shell shortcuts only. They do not manage application configuration, and they should not overwrite existing user-defined commands, aliases, or functions.
-
-If eza is unavailable or its integration is disabled, `aliases.bash` provides portable directory-listing fallbacks.
-
-### Optional Integrations
-
-| Module | Integration |
-| --- | --- |
-| `fzf.bash` | fzf |
-| `zoxide.bash` | zoxide directory navigation |
-| `starship.bash` | Starship prompt |
-
-### Prompt
-
-`prompt.bash` provides the native Bash prompt. It loads after Starship and must preserve an active Starship prompt. When Starship is unavailable, the native prompt is used.
+Alias modules should not overwrite user-defined commands, aliases, or functions. The native prompt preserves an active Starship prompt.
 
 ## Initialization
 
 ### Loading Order
 
 1. Check that the shell is interactive.
-2. Check `BASHRC_DISABLE`.
+2. Check the disable switch.
 3. Validate the Bash version.
 4. Resolve the module directory.
-5. Load core modules: environment, editor, platform, path, options, history, completion.
-6. Load general utilities: aliases, functions.
-7. Load application aliases: eza, Git, Docker, SSH.
-8. Load integrations: fzf, zoxide, Starship.
+5. Load core modules.
+6. Load utilities.
+7. Load application aliases.
+8. Load integrations.
 9. Load the native prompt.
 10. Load user overrides.
 11. Clean up.
 
 The order matters because some modules depend on earlier ones.
 
-### Required and Optional Modules
+### Failure Handling
 
-| Behavior | Required | Optional |
+| Situation | Core modules | Optional modules |
 | --- | --- | --- |
-| Missing module | Initialization stops | Module is skipped |
-| Load failure | Initialization stops and the module is reported | Failure is reported and loading continues |
-
-### Non-Interactive Shells
-
-Non-interactive shells return before loading any modules, so scripts and automation are unaffected.
-
-```bash
-case $- in
-  *i*) ;;
-  *) return 0 ;;
-esac
-```
+| Missing | Initialization stops | Skipped |
+| Fails to load | Initialization stops and reports the module | Reports the failure and continues |
 
 ### Disabling the Configuration
 
-Set `BASHRC_DISABLE` before sourcing the HETFS `.bashrc`:
+Set this before `.bashrc` is sourced:
 
 ```bash
-export BASHRC_DISABLE=1
+export HETFS_BASH_DISABLE=1
 ```
 
-To resume normal initialization:
+To resume, unset it and start a new shell:
 
 ```bash
-unset BASHRC_DISABLE
+unset HETFS_BASH_DISABLE
 ```
+
+`BASHRC_DISABLE` is deprecated but still supported.
 
 ## Editor Configuration
 
@@ -156,30 +174,21 @@ unset BASHRC_DISABLE
 1. A valid `HETFS_EDITOR_OVERRIDE`
 2. An existing `VISUAL`
 3. An existing `EDITOR`
-4. The first available fallback: `nvim`, `vim`, `vi`, `code`, `codium`, `nano`, `micro`, `notepad++`, `notepad`
+4. The first available of `nvim`, `vim`, `vi`, `code`, `codium`, `nano`, `micro`, `notepad++`, `notepad`
 
-A valid override sets both variables. Without one, existing preferences are preserved.
-
-When Neovim is selected and no `vim` command, function, or alias exists, a `vim` compatibility alias is created.
-
-Set the override before loading HETFS, using a command name or a path:
+A valid override sets both variables. Otherwise, existing preferences are preserved.
 
 ```bash
-export HETFS_EDITOR_OVERRIDE=nvim
-export HETFS_EDITOR_OVERRIDE=/usr/local/bin/nvim   # alternative
+export HETFS_EDITOR_OVERRIDE=nvim   # command name or path
 ```
 
-The module does not install editors or modify their configuration.
+When Neovim is selected and `vim` is not defined, a `vim` alias is created.
 
 ## Local Configuration
 
-Personal settings belong in `$XDG_CONFIG_HOME/bash/local.bash`, or `~/.config/bash/local.bash` if `XDG_CONFIG_HOME` is unset.
-
-It loads after all HETFS modules, so you can add aliases and functions, override variables, or customize the prompt. A load failure produces a warning without blocking the session.
+Put personal settings in `${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash`. It loads after all HETFS modules, and a load failure only produces a warning.
 
 ```bash
-# ~/.config/bash/local.bash
-alias ll='ls -lah'
 alias gs='git status --short'
 
 export EDITOR=nvim
@@ -192,12 +201,12 @@ mkcd() {
 
 ## Adding a Module
 
-Add a module when new functionality has a distinct responsibility. Every module should:
+Each module should:
 
-- Have one clear responsibility and a descriptive `.bash` filename
-- Avoid installation, updates, network access, and destructive operations
+- Have one responsibility and a descriptive `.bash` filename
 - Check for external commands before using them
 - Fail gracefully when optional dependencies are missing
+- Avoid installation, network access, and destructive operations
 - Avoid unnecessary global variables
 - Be safe to source repeatedly
 - Include ShellCheck directives where needed
@@ -208,54 +217,34 @@ Add a module when new functionality has a distinct responsibility. Every module 
 # SPDX-License-Identifier: MIT
 
 [[ -n ${HETFS_BASH_DISABLE_EXAMPLE-} ]] && return 0
-
-if ! command -v example >/dev/null 2>&1; then
-  return 0
-fi
+command -v example >/dev/null 2>&1 || return 0
 
 # Add integration behavior here.
 ```
 
-Use the optional loader for integrations. Reserve the required loader for core functionality.
-
-## Configuration Ownership
+## Ownership
 
 | Path | Owner |
 | --- | --- |
-| `bash/.bashrc` | HETFS |
-| `bash/modules/*.bash` | HETFS |
-| `~/.config/bash/local.bash` (or XDG equivalent) | User |
-
-HETFS does not modify files outside its ownership. Customize through `local.bash`, not by editing managed modules.
+| `bash/.bashrc` and `bash/modules/*.bash` | HETFS |
+| `scripts/macos/setup-bash.sh` | HETFS |
+| Managed block in the login profile | HETFS |
+| Other login profile content | User |
+| `local.bash` | User |
 
 ## Development and Validation
 
-Validate modules before adding them to the loader:
-
 ```bash
-# Check the Bash version
-bash --version
-
-# Check syntax
 bash -n bash/.bashrc
+bash -n scripts/macos/setup-bash.sh
 find bash/modules -type f -name '*.bash' -print0 |
   xargs -0 -r -n 1 bash -n
 
-# Lint
-shellcheck --shell=bash bash/.bashrc bash/modules/*.bash
+shellcheck --shell=bash \
+  bash/.bashrc bash/modules/*.bash scripts/macos/setup-bash.sh
 ```
 
-Changes must preserve:
-
-- Interactive-only initialization and Bash 4.4+ compatibility
-- Required and optional module behavior
-- Repeat-sourcing safety
-- Native completion and startup behavior
-- Editor preference preservation
-- Starship and native prompt coordination
-- User-owned local overrides
-
-Run the Bash startup test suite when the project has it enabled.
+Syntax checks do not verify the setup script's behavior, so test it on macOS before release. Run the Bash startup test suite when the project has it enabled.
 
 ## Design Principle
 
