@@ -18,13 +18,20 @@
 
 __bashrc_prepend_path() {
   local dir="$1"
+  local entry
+  local -a path_entries=()
 
   [[ -n $dir && -d $dir ]] || return 0
 
-  case ":${PATH-}:" in
-    *":$dir:"*) ;;
-    *) PATH="${dir}${PATH:+:$PATH}" ;;
-  esac
+  # Compare PATH entries as literal strings, not shell patterns.
+  local IFS=:
+  read -r -a path_entries <<< "${PATH-}"
+
+  for entry in "${path_entries[@]}"; do
+    [[ $entry == "$dir" ]] && return 0
+  done
+
+  PATH="${dir}${PATH:+:$PATH}"
 }
 
 # --- Homebrew ----------------------------------------------------------------
