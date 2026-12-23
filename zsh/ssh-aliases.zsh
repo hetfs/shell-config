@@ -15,20 +15,9 @@
 #   - ssh-add
 #   - scp
 #
-# Responsibilities:
-#   - Provide configurable SSH defaults.
-#   - Wrap the native SSH command.
-#   - Provide connection and tunnelling helpers.
-#   - Provide SSH agent and key-management helpers.
-#   - Inspect SSH configuration and discover configured hosts.
-#   - Provide Zsh host completion.
-#
-# This module does not:
-#   - Install or update SSH software.
-#   - Generate or modify SSH keys automatically.
-#   - Modify SSH configuration or known_hosts.
-#   - Start an SSH agent automatically.
-#   - Establish network connections during startup.
+# This module does not install software, generate or modify keys,
+# modify SSH configuration, start an agent automatically, or
+# establish network connections during startup.
 # =============================================================================
 
 # --- SSH availability --------------------------------------------------------
@@ -49,8 +38,8 @@ typeset -g _HETFS_SSH_ALIASES_LOADED=1
 : ${SSH_DEFAULT_IDENTITY:=}
 : ${SSH_DEFAULT_PORT:=22}
 
-# SSH_COMMON_OPTS must be an array when defined by the user.
-if (( ! ${+SSH_COMMON_OPTS} )); then
+# SSH_COMMON_OPTS must be an array when supplied by the user.
+if ! typeset -p SSH_COMMON_OPTS 2>/dev/null | command grep -q ' -a '; then
     typeset -ga SSH_COMMON_OPTS=(
         -o ServerAliveInterval=30
         -o ServerAliveCountMax=3
@@ -61,40 +50,52 @@ fi
 
 # --- SSH command wrapper -----------------------------------------------------
 
-# Apply defaults without overriding explicit command-line settings.
-#
-# The parser skips arguments consumed by OpenSSH options before identifying
-# the destination. It supports separate and attached forms of -i, -l, -p,
-# and -o, as well as other common options that consume arguments.
+# Insert configured options before the destination or -- terminator.
+# Explicit command-line options remain first so they take precedence over
+# injected defaults under OpenSSH's first-obtained-value behavior.
+
 ssh() {
-    local -a ssh_args user_args
+    local -a user_args ssh_args
     local arg value option_key destination=""
+    local insert_index
+    local argument_count
+    local index=1
+
     local has_identity=0
     local has_port=0
     local has_user=0
-    local i=1
 
     user_args=("$@")
-    ssh_args=("${SSH_COMMON_OPTS[@]}")
+    argument_count=${#user_args[@]}
+    insert_index=$(( argument_count + 1 ))
 
-    while (( i <= ${#user_args[@]} )); do
-        arg="${user_args[$i]}"
+    while (( index <= argument_count )); do
+        arg="${user_args[$index]}"
 
         case "$arg" in
             --)
-                (( i++ ))
-                destination="${user_args[$i]-}"
+                insert_index=$index
+
+                if (( index < argument_count )); then
+                    destination="${user_args[$(( index + 1 ))]}"
+                fi
+
                 break
                 ;;
 
             -i|-l|-p|-o)
-                option_key="$arg"
-                value="${user_args[$((i + 1))]-}"
+                value="${user_args[$(( index + 1 ))]-}"
 
-                case "$option_key" in
-                    -i) has_identity=1 ;;
-                    -l) has_user=1 ;;
-                    -p) has_port=1 ;;
+                case "$arg" in
+                    -i)
+                        has_identity=1
+                        ;;
+                    -l)
+                        has_user=1
+                        ;;
+                    -p)
+                        has_port=1
+                        ;;
                     -o)
                         option_key="${value%%=*}"
                         option_key="${option_key:l}"
@@ -107,7 +108,7 @@ ssh() {
                         ;;
                 esac
 
-                (( i += 2 ))
+                (( index += 2 ))
                 continue
                 ;;
 
@@ -135,45 +136,62 @@ ssh() {
                 esac
                 ;;
 
-            -B?*|-b?*|-c?*|-D?*|-E?*|-e?*|-F?*|-I?*|-J?*|-L?*|-m?*|-O?*|-R?*|-S?*|-W?*|-w?*)
-                ;;
-
-            -B|-b|-c|-D|-E|-e|-F|-I|-J|-L|-m|-O|-R|-S|-W|-w)
-                (( i += 2 ))
+            -B|-b|-c|-D|-E|-e|-F|-I|-J|-L|-m|-O|-Q|-R|-S|-W|-w)
+                (( index += 2 ))
                 continue
                 ;;
 
             -*)
-                (( i++ ))
+                (( index++ ))
                 continue
                 ;;
 
             *)
                 destination="$arg"
+                insert_index=$index
                 break
                 ;;
         esac
 
-        (( i++ ))
+        (( index++ ))
     done
 
+    ssh_args=()
+
+    # Preserve user arguments before the destination or --.
+    for (( index = 1; index < insert_index; index++ )); do
+        ssh_args+=("${user_args[$index]}")
+    done
+
+    # Apply configured identity only when no explicit identity was supplied.
     if [[ -n "$SSH_DEFAULT_IDENTITY" ]] && (( ! has_identity )); then
         ssh_args+=(-i "$SSH_DEFAULT_IDENTITY")
     fi
 
+    # Apply configured port only when no explicit port was supplied.
     if [[ -n "$SSH_DEFAULT_PORT" && "$SSH_DEFAULT_PORT" != "22" ]] \
         && (( ! has_port )); then
         ssh_args+=(-p "$SSH_DEFAULT_PORT")
     fi
 
+    # Apply the default username to a destination without an explicit user.
+    # Colons are allowed because they can occur in IPv6 destinations.
     if [[ -n "$SSH_DEFAULT_USER" ]] \
         && (( ! has_user )) \
         && [[ -n "$destination" && "$destination" != -* \
-            && "$destination" != *@* && "$destination" != *:* ]]; then
+            && "$destination" != *@* ]]; then
         ssh_args+=(-l "$SSH_DEFAULT_USER")
     fi
 
-    command ssh "${ssh_args[@]}" "$@"
+    # Common options must also precede the destination and --.
+    ssh_args+=("${SSH_COMMON_OPTS[@]}")
+
+    # Preserve the destination, -- terminator, and remote command arguments.
+    for (( index = insert_index; index <= argument_count; index++ )); do
+        ssh_args+=("${user_args[$index]}")
+    done
+
+    command ssh "${ssh_args[@]}"
 }
 
 # --- Connection aliases ------------------------------------------------------
@@ -187,31 +205,36 @@ alias sshf='ssh -f'
 # --- Public key distribution -------------------------------------------------
 
 ssh-copy-id-default() {
-    local key=""
+    local key="$HOME/.ssh/id_ed25519.pub"
 
     if (( $# > 0 )) && [[ -f "$1" ]]; then
         key="$1"
         shift
-    elif [[ -n "$SSH_DEFAULT_IDENTITY" \
-        && -f "${SSH_DEFAULT_IDENTITY}.pub" ]]; then
-        key="${SSH_DEFAULT_IDENTITY}.pub"
-    elif [[ -f "$HOME/.ssh/id_ed25519.pub" ]]; then
+    elif (( $# > 0 )) && [[ "$1" == -* ]]; then
+        :
+    elif (( $# > 0 )); then
         key="$HOME/.ssh/id_ed25519.pub"
-    elif [[ -f "$HOME/.ssh/id_rsa.pub" ]]; then
-        key="$HOME/.ssh/id_rsa.pub"
-    else
-        print -u2 "ssh-copy-id-default: no public key found in ~/.ssh/"
-        return 1
     fi
 
-    if (( $# < 1 )); then
-        print -u2 "Usage: sshkey [public_key] <host> [ssh-copy-id options...]"
-        return 2
+    if [[ ! -f "$key" && -z "$SSH_DEFAULT_IDENTITY" ]]; then
+        key="$HOME/.ssh/id_rsa.pub"
+    elif [[ ! -f "$key" && -n "$SSH_DEFAULT_IDENTITY" ]]; then
+        key="${SSH_DEFAULT_IDENTITY}.pub"
+    fi
+
+    if [[ ! -f "$key" ]]; then
+        print -u2 "ssh-copy-id-default: no public key found"
+        return 1
     fi
 
     if (( ! $+commands[ssh-copy-id] )); then
         print -u2 "ssh-copy-id-default: ssh-copy-id is unavailable"
         return 127
+    fi
+
+    if (( $# < 1 )); then
+        print -u2 "Usage: sshkey [public_key] <host> [ssh-copy-id options...]"
+        return 2
     fi
 
     command ssh-copy-id -i "$key" "$@"
@@ -244,9 +267,6 @@ sshroot() {
 
 # --- Tunnelling helpers ------------------------------------------------------
 
-# Local forwarding:
-# sshl <local_port> <remote_host> <remote_port> <ssh_target> [ssh args...]
-
 sshl() {
     if (( $# < 4 )); then
         print -u2 \
@@ -264,9 +284,6 @@ sshl() {
     ssh -N -L "${local_port}:${remote_host}:${remote_port}" "$@" "$target"
 }
 
-# Remote forwarding:
-# sshr <remote_port> <local_host> <local_port> <ssh_target> [ssh args...]
-
 sshr() {
     if (( $# < 4 )); then
         print -u2 \
@@ -283,9 +300,6 @@ sshr() {
 
     ssh -N -R "${remote_port}:${local_host}:${local_port}" "$@" "$target"
 }
-
-# Dynamic SOCKS forwarding:
-# sshs <local_port> <ssh_target> [ssh args...]
 
 sshs() {
     if (( $# < 2 )); then
@@ -317,14 +331,14 @@ sshping() {
 
     shift
 
-    ssh -o BatchMode=yes \
-        -o ConnectTimeout=5 \
-        "$@" "$host" true
-
-    status=$?
+    if ssh -o BatchMode=yes -o ConnectTimeout=5 "$@" "$host" true; then
+        status=0
+    else
+        status=$?
+    fi
 
     if (( status == 0 )); then
-        print -P "%F{green}OK%f ${host} (${(( SECONDS - start_time ))}s)"
+        print -P "%F{green}OK%f ${host} ($(( SECONDS - start_time ))s)"
     else
         print -P "%F{red}FAIL%f ${host} (exit ${status})"
     fi
@@ -332,8 +346,9 @@ sshping() {
     return "$status"
 }
 
-# Display effective OpenSSH configuration for a host.
-# This does not include defaults injected by the shell wrapper.
+# --- Configuration inspection ------------------------------------------------
+
+# Display effective OpenSSH configuration, including wrapper defaults.
 
 sshshow() {
     if (( $# != 1 )); then
@@ -341,13 +356,14 @@ sshshow() {
         return 2
     fi
 
-    command ssh -G "$1" | command sort
+    ssh -G "$1" | command sort
 }
 
-# --- Agent and key management -----------------------------------------------
+# --- Agent and key management ------------------------------------------------
 
 ssh-agent-start() {
     local agent_status
+    local agent_output
 
     if [[ -n "${SSH_AUTH_SOCK-}" ]] && (( $+commands[ssh-add] )); then
         command ssh-add -l >/dev/null 2>&1
@@ -363,8 +379,6 @@ ssh-agent-start() {
         print -u2 "ssh-agent-start: ssh-agent is unavailable"
         return 127
     fi
-
-    local agent_output
 
     if ! agent_output="$(command ssh-agent -s)"; then
         print -u2 "ssh-agent-start: failed to start ssh-agent"
@@ -387,25 +401,39 @@ ssh-agent-start() {
 alias sshagent='ssh-agent-start'
 
 ssh-add-default() {
-    local key="${1:-}"
+    local key=""
+
+    if (( $# > 1 )); then
+        print -u2 "Usage: sshadd [private_key]"
+        return 2
+    fi
 
     if (( ! $+commands[ssh-add] )); then
         print -u2 "ssh-add-default: ssh-add is unavailable"
         return 127
     fi
 
-    if [[ -z "$key" ]]; then
-        if [[ -n "$SSH_DEFAULT_IDENTITY" \
-            && -f "$SSH_DEFAULT_IDENTITY" ]]; then
-            key="$SSH_DEFAULT_IDENTITY"
-        elif [[ -f "$HOME/.ssh/id_ed25519" ]]; then
-            key="$HOME/.ssh/id_ed25519"
-        elif [[ -f "$HOME/.ssh/id_rsa" ]]; then
-            key="$HOME/.ssh/id_rsa"
-        else
-            print -u2 "ssh-add-default: no identity found in ~/.ssh/"
+    if (( $# == 1 )); then
+        key="$1"
+
+        if [[ ! -f "$key" ]]; then
+            print -u2 "ssh-add-default: identity not found: ${key}"
             return 1
         fi
+    elif [[ -n "$SSH_DEFAULT_IDENTITY" ]]; then
+        key="$SSH_DEFAULT_IDENTITY"
+
+        if [[ ! -f "$key" ]]; then
+            print -u2 "ssh-add-default: configured identity not found: ${key}"
+            return 1
+        fi
+    elif [[ -f "$HOME/.ssh/id_ed25519" ]]; then
+        key="$HOME/.ssh/id_ed25519"
+    elif [[ -f "$HOME/.ssh/id_rsa" ]]; then
+        key="$HOME/.ssh/id_rsa"
+    else
+        print -u2 "ssh-add-default: no identity found in ~/.ssh/"
+        return 1
     fi
 
     command ssh-add "$key"
@@ -431,13 +459,14 @@ sshhosts() {
     local config_file="${1:-$HOME/.ssh/config}"
 
     if [[ ! -r "$config_file" ]]; then
-        return 0
+        print -u2 "sshhosts: cannot read ${config_file}"
+        return 1
     fi
 
     command awk '
         tolower($1) == "host" {
             for (i = 2; i <= NF; i++) {
-                if ($i !~ /^[*!?]/) {
+                if ($i !~ /[*?!]/) {
                     print $i
                 }
             }
@@ -446,14 +475,6 @@ sshhosts() {
 }
 
 # --- SCP helpers -------------------------------------------------------------
-
-# Generic SCP transfer helper.
-#
-# Download:
-#   sshget <host:path> <local_path>
-#
-# Upload:
-#   sshput <local_path> <host:path>
 
 sshget() {
     if (( ! $+commands[scp] )); then
