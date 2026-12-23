@@ -1,8 +1,16 @@
 # HETFS Shell Config
 # Git aliases
+# SPDX-License-Identifier: MIT
 #
-# Git aliases are defined as native Zsh aliases.
+# Git-specific interactive Zsh aliases.
+#
 # This module does not modify Git configuration.
+
+# ---------------------------------------------------------------------------
+# Git availability
+# ---------------------------------------------------------------------------
+
+(( $+commands[git] )) || return 0
 
 # ============================================================
 # Basic operations
@@ -58,7 +66,7 @@ alias ci='git commit --interactive'
 # Cherry-pick operations
 # ============================================================
 
-alias cp='git cherry-pick'
+alias gcherry='git cherry-pick'
 alias cpa='git cherry-pick --abort'
 alias cpc='git cherry-pick --continue'
 alias cpn='git cherry-pick --no-commit'
@@ -68,9 +76,9 @@ alias cpnx='git cherry-pick --no-commit -x'
 # Diff operations
 # ============================================================
 
-alias d='git diff'
+alias gd='git diff'
 alias dd='git diff'
-alias dc='git diff --cached'
+alias gdc='git diff --cached'
 alias ds='git diff --staged'
 alias dwd='git diff --word-diff'
 
@@ -112,7 +120,7 @@ alias heads='git log --oneline --decorate'
 # File operations
 # ============================================================
 
-alias ls='git ls-files'
+alias gfiles='git ls-files'
 alias lsd='git ls-files --debug'
 alias lsfn='git ls-files --full-name'
 alias lsio='git ls-files --ignored --others --exclude-standard'
@@ -216,7 +224,7 @@ alias undo='git reset --soft HEAD~1'
 # Repository information
 # ============================================================
 
-alias top='git rev-parse --show-toplevel'
+alias gtop='git rev-parse --show-toplevel'
 alias chart='git shortlog -sn'
 alias summary='git shortlog -sne'
 alias aliases="git config --get-regexp '^alias\.'"
