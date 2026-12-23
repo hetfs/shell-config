@@ -8,7 +8,7 @@
 #
 # Responsibilities:
 #   - Identify the operating system.
-#   - Detect WSL, MSYS, and Cygwin environments.
+#   - Detect WSL, MSYS2, and Cygwin environments.
 #   - Expose platform information through shell variables.
 #
 # No external commands, network access, or filesystem modifications.
@@ -27,6 +27,15 @@ case ${OSTYPE-} in
     ;;
   msys*|cygwin*)
     HETFS_OS=windows
+    ;;
+  freebsd*)
+    HETFS_OS=freebsd
+    ;;
+  openbsd*)
+    HETFS_OS=openbsd
+    ;;
+  netbsd*)
+    HETFS_OS=netbsd
     ;;
   *)
     HETFS_OS=unknown
@@ -47,9 +56,7 @@ case ${OSTYPE-} in
     HETFS_ENVIRONMENT=cygwin
     ;;
   linux*)
-    if [[ -n ${WSL_INTEROP-} ||
-          -n ${WSL_DISTRO_NAME-} ||
-          -n ${WSLENV-} ]]; then
+    if [[ -n ${WSL_INTEROP-} || -n ${WSL_DISTRO_NAME-} ]]; then
       HETFS_ENVIRONMENT=wsl
     elif [[ -r /proc/sys/kernel/osrelease ]]; then
       IFS= read -r __hetfs_kernel_release \
