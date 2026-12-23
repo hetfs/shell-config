@@ -1,17 +1,38 @@
-# HETFS Shell Config
-# Docker aliases
+# =============================================================================
+# docker-aliases.zsh
 #
-# Purpose:
-#   Provide concise shortcuts for common Docker CLI workflows.
+# SPDX-License-Identifier: MIT
+#
+# Docker-specific interactive Zsh aliases.
 #
 # Requirements:
-#   Docker CLI
-#   Docker Compose v2 for Compose aliases
+#   - Docker CLI
+#   - Docker Compose v2 for Compose aliases
 #
 # Notes:
-#   - This file only defines aliases.
+#   - This module only defines aliases.
 #   - It does not install Docker or modify Docker configuration.
-#   - Destructive cleanup commands retain Docker's confirmation prompts.
+#   - Compose aliases require the Docker Compose v2 plugin.
+#   - Force and volume-removal aliases can delete resources without
+#     an additional confirmation prompt.
+#   - Docker prune commands retain Docker's normal confirmation behavior.
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Docker availability
+# ---------------------------------------------------------------------------
+
+(( $+commands[docker] )) || return 0
+
+# ---------------------------------------------------------------------------
+# Idempotency
+# ---------------------------------------------------------------------------
+
+if (( ${+_HETFS_DOCKER_ALIASES_LOADED} )); then
+    return 0
+fi
+
+typeset -g _HETFS_DOCKER_ALIASES_LOADED=1
 
 # ---------------------------------------------------------------------------
 # Docker CLI
@@ -107,6 +128,7 @@ alias dvolrm='docker volume rm'
 # ---------------------------------------------------------------------------
 # Docker Compose
 # ---------------------------------------------------------------------------
+# Requires the Docker Compose v2 plugin.
 
 alias dc='docker compose'
 alias dcver='docker compose version'
@@ -120,6 +142,7 @@ alias dcbuildup='docker compose up --build'
 alias dcbuildupd='docker compose up --build --detach'
 
 alias dcdown='docker compose down'
+# Removes Compose-managed volumes. This operation does not prompt separately.
 alias dcdownv='docker compose down --volumes'
 alias dcstop='docker compose stop'
 alias dcstart='docker compose start'
@@ -166,8 +189,9 @@ alias dsearch='docker search'
 # ---------------------------------------------------------------------------
 # Cleanup
 # ---------------------------------------------------------------------------
-# These commands remove unused resources. Docker confirmation prompts
-# remain enabled. Review the resources before confirming.
+# Force aliases can remove resources without a confirmation prompt.
+# Prune aliases retain Docker's normal confirmation behavior.
+# Review the target resources before using cleanup commands.
 
 alias dprune-containers='docker container prune'
 alias dprune-images='docker image prune'
