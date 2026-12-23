@@ -39,6 +39,7 @@ _hetfs_zsh_load_optional_module() {
 # Required core modules
 # ---------------------------------------------------------------------------
 
+_hetfs_zsh_load_module editor.zsh || return 1
 _hetfs_zsh_load_module options.zsh || return 1
 _hetfs_zsh_load_module history.zsh || return 1
 _hetfs_zsh_load_module completion.zsh || return 1
