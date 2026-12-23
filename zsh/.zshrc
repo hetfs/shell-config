@@ -47,7 +47,10 @@ _hetfs_zsh_load_module completion.zsh || return 1
 # Optional application aliases
 # ---------------------------------------------------------------------------
 
+# Eza must load before general aliases so it can own listing commands.
 _hetfs_zsh_load_optional_module eza-aliases.zsh
+_hetfs_zsh_load_optional_module aliases.zsh
+
 _hetfs_zsh_load_optional_module git-aliases.zsh
 _hetfs_zsh_load_optional_module docker-aliases.zsh
 _hetfs_zsh_load_optional_module ssh-aliases.zsh
