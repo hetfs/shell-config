@@ -2,22 +2,25 @@
 # SPDX-License-Identifier: MIT
 
 # ---------------------------------------------------------------------------
-# Disable switch
+# Integration controls
 # ---------------------------------------------------------------------------
 
+# Allow users to disable Zoxide integration.
 [[ -n ${HETFS_ZSH_DISABLE_ZOXIDE-} ]] && return 0
 
-# ---------------------------------------------------------------------------
-# Zoxide availability
-# ---------------------------------------------------------------------------
-
+# Require an available Zoxide executable.
 (( $+commands[zoxide] )) || return 0
+
+# Avoid repeated initialization and helper registration.
+if (( ${+_HETFS_ZSH_ZOXIDE_LOADED} )); then
+  return 0
+fi
 
 # ---------------------------------------------------------------------------
 # Native Zsh integration
 # ---------------------------------------------------------------------------
 
-# Preserve existing user-defined navigation commands.
+# Preserve existing z and zi commands rather than replacing user definitions.
 if (( ! $+commands[z] && ! $+functions[z] &&
       ! $+aliases[z] && ! $+commands[zi] &&
       ! $+functions[zi] && ! $+aliases[zi] )); then
@@ -122,7 +125,7 @@ if (( ! $+commands[zc] && ! $+functions[zc] && ! $+aliases[zc] )); then
 
     printf 'Remove all %d Zoxide database entries? [y/N] ' "$count" >&2
 
-    if ! read -r answer; then
+    if ! IFS= read -r answer; then
       return 1
     fi
 
@@ -152,3 +155,9 @@ if (( ! $+commands[zc] && ! $+functions[zc] && ! $+aliases[zc] )); then
     print -- 'Zoxide database cleared.'
   }
 fi
+
+# ---------------------------------------------------------------------------
+# Completion marker
+# ---------------------------------------------------------------------------
+
+typeset -g _HETFS_ZSH_ZOXIDE_LOADED=1
