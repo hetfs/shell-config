@@ -1,638 +1,232 @@
-Shell and Platform Support
+# Shell and Platform Support
 
-<div align="center">Five shells. Multiple platforms. One consistent support policy.
+**Five shells. Multiple platforms. One support policy.**
 
-</div>---
+| Field | Value |
+| --- | --- |
+| Project | HETFS Shell Config |
+| Status | Proposed |
+| Version | 1.1 |
+| Last updated | 2026-12-21 |
 
-Project: HETFS Shell Config
-Document: Shell and Platform Support
-Status: Proposed
-Version: 1.1
-Last Updated: 2026-12-21
+## 1. Purpose
 
-1. Purpose
+This document defines the shells and platforms HETFS Shell Config targets, their version requirements, compatibility classifications, validation requirements, and support lifecycle.
 
-This document defines the shell compatibility and platform support policy for HETFS Shell Config.
+It describes intended targets. No target may be called validated or supported without the required evidence.
 
-It establishes:
+## 2. Support Principles
 
-- Officially supported shells.
-- Operating system compatibility expectations.
-- Shell version requirements.
-- Platform-specific considerations.
-- Compatibility classifications.
-- Validation requirements.
-- Support lifecycle and deprecation policy.
+- **Native:** Use each shell's own capabilities.
+- **Explicit:** Document supported versions and operating systems.
+- **Capability-based:** Check features and executables before use.
+- **Graceful:** Optional functionality must not break startup.
+- **Evidence-based:** Back every compatibility claim with validation.
+- **Independent:** Evaluate each shell and platform combination separately.
+- **Clear boundaries:** Distinguish native installations from compatibility environments.
 
-The project officially supports five shells:
+## 3. Official Shells
 
-1. Bash
-2. Fish
-3. Nushell
-4. PowerShell 7+
-5. Zsh
+| Shell | Scope | Minimum version |
+| --- | --- | --- |
+| [Bash](https://www.gnu.org/software/bash/) | Native Bash | 4.4 (pending CI validation) |
+| [Fish](https://fishshell.com/) | Native Fish | To be established |
+| [Nushell](https://www.nushell.sh/) | Native Nushell | To be established |
+| [PowerShell](https://github.com/PowerShell/PowerShell) | Native PowerShell | 7.0 |
+| [Zsh](https://www.zsh.org/) | Native Zsh | To be established |
 
-Each shell must retain its native configuration model and platform-specific behavior.
+PowerShell 5.1 is out of scope.
 
-This document defines intended compatibility targets. A target must not be described as validated or supported until the required validation evidence is available.
+Each shell needs a declared minimum version before its implementation is considered stable. That version must reflect:
 
-2. Support Philosophy
+- Native features, syntax, and runtime behavior used
+- Security maintenance and upstream support
+- Available validation environments
+- Required integrations
 
-HETFS Shell Config follows a capability-based compatibility model.
+A requirement must not be based solely on the latest release.
 
-Compatibility is determined by the availability of the required shell, supported shell versions, operating system capabilities, and successful validation.
+## 4. Operating Systems
 
-The project does not assume that every shell supports every operating system or that equivalent functionality behaves identically across platforms.
+### 4.1 Intended Targets
 
-The following principles govern compatibility:
+| Shell | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Bash | Target | Target | Environment-dependent |
+| Fish | Target | Target | Environment-dependent |
+| Nushell | Target | Target | Target |
+| PowerShell 7+ | Target | Target | Target |
+| Zsh | Target | Target | Environment-dependent |
 
-- Native compatibility: Use the native capabilities of each shell.
-- Explicit support: Document supported shell versions and operating systems.
-- Capability detection: Check required features and executables before using them.
-- Graceful degradation: Optional functionality must not break core shell initialization.
-- Evidence-based support: Compatibility claims must be backed by validation.
-- Independent compatibility: Each shell and platform combination must be evaluated separately.
-- Clear environment boundaries: Native operating system installations and compatibility environments must be identified separately.
+"Environment-dependent" means the shell requires a compatible environment on Windows.
 
-3. Official Shell Support
+### 4.2 Windows
 
-The following shells define the official scope of the project.
+Native Windows, WSL, MSYS2, Git Bash, and other environments are not interchangeable. Configuration must identify the actual environment before applying platform-specific behavior. For example, Bash inside WSL is not native Windows Bash. Each environment needs its own validation evidence.
 
-Shell| Official scope| Minimum version policy
-"Bash" (https://www.gnu.org/software/bash/)| Native Bash configuration| To be established
-"Fish" (https://fishshell.com/)| Native Fish configuration| To be established
-"Nushell" (https://www.nushell.sh/)| Native Nushell configuration| To be established
-"PowerShell 7+" (https://github.com/PowerShell/PowerShell)| Native PowerShell configuration| PowerShell 7+
-"Zsh" (https://www.zsh.org/)| Native Zsh configuration| To be established
+### 4.3 Linux
 
-PowerShell 5.1 is outside the project's compatibility scope.
+Rely on shell-native features, standard environment interfaces, and runtime discovery. Isolate and document distribution-specific behavior. Success on one distribution does not establish support for all.
 
-Minimum versions for Bash, Fish, Nushell, and Zsh must be established through implementation requirements and CI validation before a stable support commitment is made.
+### 4.4 macOS
 
-3.1 Version policy
+Do not assume that:
 
-Each shell must have an explicit minimum supported version before its configuration implementation is considered stable.
+- The system shell is the interactive shell
+- Optional utilities are installed
+- Executable locations or user directories are identical across systems
+- The system shell meets the minimum version
 
-The minimum version must account for:
+## 5. Shell Requirements
 
-- Native features used by the configuration.
-- Syntax and runtime compatibility.
-- Security maintenance.
-- Upstream support status.
-- Available validation environments.
-- Compatibility with required integrations.
+| Shell | Key considerations | Requirements | Reference |
+| --- | --- | --- | --- |
+| Bash | Login and interactive modes, startup precedence, completion, history | Keep interactive setup out of non-interactive shells; check completion dependencies; do not assume Bash is the default | [Manual](https://www.gnu.org/software/bash/manual/) |
+| Fish | Autoloading, universal variables, events, completion, paths | Use native syntax; do not source Bash or Zsh files; avoid unnecessary wrappers | [Docs](https://fishshell.com/docs/current/) |
+| Nushell | Config files, structured pipelines, environment behavior, external commands | Preserve structured data; do not assume POSIX semantics; document version-specific features | [Book](https://www.nushell.sh/book/) |
+| PowerShell | Profile scopes, modules, paths, execution policy, OS differences | Use native mechanisms; do not assume Windows-only commands | [Docs](https://learn.microsoft.com/powershell/) |
+| Zsh | Startup precedence, completion, widgets, key bindings, prompt | Keep behavior independent of Bash; check completion prerequisites | [Docs](https://zsh.sourceforge.io/Doc/) |
 
-The project must not introduce version requirements based only on the latest available release.
+All shells must preserve native startup behavior and be validated against their declared minimum version.
 
-4. Operating System Support
+Dedicated PowerShell profile management belongs to `pwsh-config`. This project must not introduce a competing profile lifecycle or deployment mechanism.
 
-The project targets three operating system families:
+## 6. Compatibility Classification
 
-- Linux
-- macOS
-- Windows
+| Status | Criteria |
+| --- | --- |
+| **Supported** | Shell is available, minimum version is met, configuration and startup and integration tests pass, limitations are documented, and the environment is part of the validation strategy |
+| **Partially supported** | Core configuration works, but optional features, validation, or setup have documented limitations |
+| **Unsupported** | Shell or capability is unavailable, critical validation fails, or the environment is out of scope |
 
-Support depends on the availability of the selected shell and its required capabilities.
+**Pending validation** is a tracking status for intended targets. It is not a level of support.
 
-4.1 Platform compatibility matrix
+## 7. Compatibility Matrix
 
-The following matrix defines intended compatibility targets, not verified support.
+| Shell | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| Bash | Pending | Pending | Pending (environment-dependent) |
+| Fish | Pending | Pending | Pending (environment-dependent) |
+| Nushell | Pending | Pending | Pending |
+| PowerShell 7+ | Pending | Pending | Pending |
+| Zsh | Pending | Pending | Pending (environment-dependent) |
 
-Shell| Linux| macOS| Windows
-Bash| Target| Target| Environment-dependent
-Fish| Target| Target| Environment-dependent
-Nushell| Target| Target| Target
-PowerShell 7+| Target| Target| Target
-Zsh| Target| Target| Environment-dependent
+Update a status only after validation. Results should record the OS and shell versions, execution environment, test suite, outcome, limitations, and date of last success.
 
-Platform notes:
+## 8. External Tools
 
-- Bash is generally available on Linux and can be installed on macOS. Windows support depends on an environment that provides a compatible Bash installation.
-- Fish supports Linux and macOS. Windows support depends on a compatible environment and must be validated separately.
-- Nushell provides cross-platform support, subject to its published release compatibility.
-- PowerShell 7+ is cross-platform and must be tested independently on each operating system.
-- Zsh is commonly available on Linux and macOS. Windows support depends on an environment that provides a compatible Zsh installation.
+External tools are optional and do not determine whether a shell is supported.
 
-The project must distinguish native operating system support from compatibility through a subsystem, compatibility layer, or virtualized environment.
+Each integration must document supported shells and platforms, minimum version if any, discovery and initialization, required capabilities, configuration ownership, failure behavior, and test coverage.
 
-4.2 Windows environments
+When a tool is missing, skip the integration without installing anything or producing unnecessary errors. Base version requirements on documented and tested behavior, not on the latest release.
 
-Windows requires additional compatibility considerations.
+## 9. Validation
 
-Shell availability may depend on:
+### 9.1 Syntax
 
-- Windows-native installations.
-- Windows Subsystem for Linux (WSL).
-- MSYS2.
-- Git Bash.
-- Other compatible environments.
+| Shell | Mechanism |
+| --- | --- |
+| Bash | `bash -n` |
+| Fish | `fish --no-execute` |
+| Nushell | Nushell parser and runtime checks |
+| PowerShell | PowerShell parser |
+| Zsh | `zsh -n` |
 
-These environments must not be treated as interchangeable.
+Confirm each command against the minimum version. Syntax checks do not replace runtime testing.
 
-Configuration must identify the actual execution environment before applying platform-specific behavior.
+### 9.2 Runtime and Regression
 
-For example, a Bash session running inside WSL must not automatically be treated as a native Windows Bash installation.
+Tests must verify configuration loading, startup, module isolation, error handling, and both interactive and non-interactive behavior. Changes must not:
 
-Each environment must have its own validation evidence before it is included in a support commitment.
+- Break native shell behavior or automation
+- Overwrite or unexpectedly change environment values
+- Duplicate `PATH` entries
+- Add unnecessary startup dependencies
 
-4.3 Linux distributions
+### 9.3 Platforms and Integrations
 
-Linux configurations must avoid unnecessary distribution-specific assumptions.
+Test each platform and compatibility environment separately. For integrations, cover available, missing, unsupported-version, and failed-initialization cases.
 
-The implementation should rely on:
+## 10. Continuous Integration
 
-- Shell-native capabilities.
-- Standard environment interfaces.
-- Runtime executable discovery.
-- Explicit platform and capability detection.
+CI should check each supported combination independently, including syntax, configuration tests, versions, and startup regressions. It should report unavailable environments explicitly and grow with documented commitments.
 
-Distribution-specific behavior must be isolated and documented when required.
+A passing workflow implies nothing about untested environments. Every commitment must trace to evidence: shell and OS versions, environment, results, limitations, and workflow reference. Revise claims when evidence becomes outdated.
 
-A successful test on one Linux distribution does not automatically establish compatibility with every distribution.
-
-4.4 macOS environments
-
-macOS configurations must account for differences between system-provided utilities, user-installed tools, and shell installations.
-
-The implementation must not assume that:
-
-- The system shell is the configured interactive shell.
-- Every optional utility is available.
-- Executable locations are identical across installation methods.
-- User configuration directories have identical contents.
-- The system-provided shell version satisfies the project's minimum version.
-
-5. Shell-Specific Compatibility Requirements
-
-Each shell has distinct configuration and initialization behavior.
-
-5.1 Bash
-
-Official scope: Native Bash configuration.
-
-Compatibility considerations:
-
-- Login and non-login shells.
-- Interactive and non-interactive execution.
-- Bash startup file precedence.
-- Shell options and environment variables.
-- Programmable completion.
-- History behavior.
-- Platform-specific executable discovery.
-
-Requirements:
-
-- Preserve native startup behavior.
-- Avoid loading interactive-only configuration in non-interactive sessions.
-- Check completion dependencies before initialization.
-- Avoid assuming that Bash is the default shell.
-- Validate startup behavior against the declared minimum version.
-
-Reference: "GNU Bash Manual" (https://www.gnu.org/software/bash/manual/)
-
-5.2 Fish
-
-Official scope: Native Fish configuration.
-
-Compatibility considerations:
-
-- Fish-native syntax.
-- Configuration and function loading.
-- Universal variables.
-- Event handlers.
-- Command completion.
-- Interactive startup behavior.
-- Platform-specific path handling.
-
-Requirements:
-
-- Use native Fish syntax and functionality.
-- Do not execute Bash or Zsh configuration directly.
-- Avoid introducing unnecessary compatibility wrappers.
-- Validate configuration using the Fish parser and runtime.
-- Account for platform-specific configuration directories.
-
-Reference: "Fish Documentation" (https://fishshell.com/docs/current/)
-
-5.3 Nushell
-
-Official scope: Native Nushell configuration.
-
-Compatibility considerations:
-
-- Nushell configuration and environment files.
-- Structured data handling.
-- Native pipeline semantics.
-- Environment variable behavior.
-- Command discovery.
-- Interactive configuration.
-- External command integration.
-
-Requirements:
-
-- Use native Nushell syntax.
-- Preserve structured pipeline behavior.
-- Avoid assuming POSIX shell semantics.
-- Validate configuration using the Nushell parser and runtime.
-- Document version-specific features used by the configuration.
-
-Reference: "Nushell Documentation" (https://www.nushell.sh/book/)
-
-5.4 PowerShell
-
-Official scope: PowerShell 7+.
-
-Compatibility considerations:
-
-- PowerShell profile scopes.
-- Native module loading.
-- Command discovery.
-- Environment variables.
-- Windows, Linux, and macOS differences.
-- PowerShell-specific path conventions.
-- Execution policy and platform-specific security behavior.
-
-Requirements:
-
-- Support PowerShell 7 and later within the declared compatibility range.
-- Do not introduce Windows PowerShell 5.1 compatibility requirements.
-- Use native PowerShell mechanisms.
-- Avoid assuming that Windows-specific commands are available on Unix-like systems.
-- Keep dedicated PowerShell profile management with the "pwsh-config" project.
-- Avoid introducing a competing profile lifecycle or deployment mechanism.
-
-Reference: "PowerShell Documentation" (https://learn.microsoft.com/powershell/)
-
-5.5 Zsh
-
-Official scope: Native Zsh configuration.
-
-Compatibility considerations:
-
-- Login and interactive startup behavior.
-- Zsh startup file precedence.
-- Completion initialization.
-- Widgets and key bindings.
-- Shell options.
-- Prompt configuration.
-- Platform-specific executable discovery.
-
-Requirements:
-
-- Preserve native Zsh startup behavior.
-- Avoid loading Bash-specific configuration.
-- Initialize completion only when its prerequisites are available.
-- Keep shell-specific behavior independent of Bash compatibility.
-- Validate startup behavior against the declared minimum version.
-
-Reference: "Zsh Documentation" (https://zsh.sourceforge.io/Doc/)
-
-6. Compatibility Classification
-
-Every supported shell and platform combination must have an explicit compatibility status.
-
-The project uses three classifications.
-
-6.1 Supported
-
-A combination is Supported when:
-
-- The shell is available in the target environment.
-- The declared minimum version is satisfied.
-- Required configuration components pass validation.
-- Relevant startup and integration tests pass.
-- Known limitations are documented.
-- The environment is represented in the project's validation strategy.
-
-Supported combinations may be included in the project's stable compatibility claims.
-
-6.2 Partially supported
-
-A combination is Partially Supported when:
-
-- Core configuration works.
-- Some optional features are unavailable or unvalidated.
-- Platform-specific limitations remain.
-- The environment requires additional setup.
-- Some validation requirements remain incomplete.
-
-Limitations must be documented clearly.
-
-6.3 Unsupported
-
-A combination is Unsupported when:
-
-- The shell or required runtime is unavailable.
-- The configuration depends on unsupported capabilities.
-- Critical validation fails.
-- The environment falls outside the documented compatibility scope.
-
-Unsupported environments must not be presented as validated targets.
-
-6.4 Pending validation
-
-A combination is Pending Validation when it is an intended target but has not completed the required validation.
-
-Pending validation is a tracking status, not a support classification.
-
-It must not be presented as equivalent to Supported or Partially Supported.
-
-7. Shell and Platform Compatibility Matrix
-
-The repository must maintain an evidence-based compatibility matrix.
-
-The initial matrix below records intended targets and their validation status.
-
-Shell| Linux| macOS| Windows
-Bash| Pending validation| Pending validation| Environment-dependent
-Fish| Pending validation| Pending validation| Environment-dependent
-Nushell| Pending validation| Pending validation| Pending validation
-PowerShell 7+| Pending validation| Pending validation| Pending validation
-Zsh| Pending validation| Pending validation| Environment-dependent
-
-The status of a target must be updated only after the corresponding validation requirements have been satisfied.
-
-Environment-dependent targets require an explicitly documented environment, such as WSL or MSYS2.
-
-The matrix should identify the following details when validation results become available:
-
-- Operating system and version.
-- Shell and version.
-- Execution environment.
-- Validation workflow or test suite.
-- Validation result.
-- Known limitations.
-- Date of the most recent successful validation.
-
-8. External Tool Compatibility
-
-External tools are optional dependencies.
-
-Their availability does not determine whether the underlying shell configuration is supported.
-
-Each integration must define its own compatibility requirements.
-
-8.1 Integration requirements
-
-An external integration must document:
-
-- Supported shells.
-- Supported operating systems.
-- Minimum tool version, where required.
-- Executable discovery behavior.
-- Initialization mechanism.
-- Required capabilities.
-- Configuration ownership.
-- Failure behavior.
-- Validation coverage.
-
-8.2 Missing dependencies
-
-When an optional executable is unavailable:
-
-- Skip the corresponding integration.
-- Preserve normal shell startup.
-- Avoid attempting automatic installation.
-- Avoid producing unnecessary startup errors.
-
-8.3 Version compatibility
-
-The project must not assume that the latest version of an external tool is compatible with every supported shell or platform.
-
-Version requirements must be based on documented capabilities and tested behavior.
-
-8.4 Integration independence
-
-Optional integrations must remain independent of the underlying shell support commitment.
-
-A missing or incompatible optional tool must not make an otherwise supported shell and platform combination unsupported.
-
-9. Validation Strategy
-
-Compatibility must be established through automated and environment-specific testing.
-
-9.1 Syntax validation
-
-Each shell configuration must pass its native syntax validation.
-
-Shell| Validation mechanism
-Bash| "bash -n"
-Fish| "fish --no-execute"
-Nushell| Native Nushell parser and runtime validation
-PowerShell| PowerShell parser validation
-Zsh| "zsh -n"
-
-Static syntax validation does not replace runtime testing.
-
-The exact validation command must be confirmed against the declared minimum shell version.
-
-9.2 Runtime validation
-
-Runtime tests must verify:
-
-- Configuration loading.
-- Startup behavior.
-- Environment initialization.
-- Module isolation.
-- Optional integration handling.
-- Error handling.
-- Preservation of existing environment values.
-- Expected behavior in interactive and non-interactive contexts.
-
-9.3 Platform validation
-
-Platform tests must verify actual behavior in the target environment.
-
-A successful test on Linux does not establish macOS or Windows compatibility.
-
-Compatibility environments such as WSL and MSYS2 must be tested independently.
-
-9.4 Optional integration validation
-
-Integration tests must cover:
-
-- Available executable.
-- Missing executable.
-- Unsupported version.
-- Initialization failure.
-- Normal shell operation without the integration.
-
-9.5 Regression validation
-
-Regression tests must verify that changes do not:
-
-- Break native shell behavior.
-- Introduce unexpected environment changes.
-- Duplicate "PATH" entries.
-- Load interactive features in non-interactive contexts.
-- Prevent scripts or automation from running.
-- Introduce unnecessary startup dependencies.
-
-10. Continuous Integration Requirements
-
-Continuous integration should validate supported shell and platform combinations independently.
-
-The CI strategy should:
-
-- Run shell-specific syntax checks.
-- Execute configuration tests.
-- Validate supported shell versions.
-- Test relevant operating system combinations.
-- Detect regressions in startup behavior.
-- Report unsupported or unavailable environments explicitly.
-- Preserve test results as evidence for compatibility claims.
-
-The CI matrix should grow according to documented compatibility commitments rather than attempting to test every theoretical combination.
-
-A passing CI workflow must not imply support for environments that were not tested.
-
-10.1 Validation evidence
-
-Each compatibility commitment must be traceable to validation evidence.
-
-Evidence should include:
-
-- Shell name and version.
-- Operating system and version.
-- Execution environment.
-- Test results.
-- Known limitations.
-- CI workflow or validation reference.
-
-A compatibility claim must be revised when its supporting evidence becomes outdated or invalid.
-
-11. Version Support Policy
-
-The project must maintain explicit minimum shell versions.
-
-11.1 Minimum version declarations
-
-Each shell must have a documented minimum supported version.
-
-The version policy must consider:
-
-- Required native features.
-- Security maintenance.
-- Upstream support status.
-- Available CI environments.
-- Compatibility with optional integrations.
-
-11.2 Version upgrades
+## 11. Version Policy
 
 Raising a minimum version requires:
 
-1. Identifying the feature or maintenance reason.
-2. Evaluating affected configurations.
-3. Updating compatibility documentation.
-4. Updating validation environments.
-5. Documenting migration requirements.
-6. Communicating breaking changes where applicable.
+1. Identifying the feature or maintenance reason
+2. Evaluating affected configurations
+3. Updating documentation and validation environments
+4. Documenting migration requirements
+5. Communicating breaking changes
 
-11.3 Deprecated versions
+Review versions approaching or past upstream end of support. Communicate deprecation before changing commitments.
 
-A shell version approaching end of support should be reviewed before removal.
+## 12. Failure Handling
 
-Deprecation must be documented and communicated before the compatibility commitment changes.
+| Condition | Behavior |
+| --- | --- |
+| Unsupported shell version | Report and skip unsupported initialization |
+| Missing optional executable | Skip the integration |
+| Missing required capability | Disable the component and report it |
+| Optional integration failure | Continue startup |
+| Invalid core configuration | Report the error |
+| Unsupported platform feature | Skip the platform-specific behavior |
+| Missing optional file | Continue |
 
-11.4 Unsupported upstream versions
+## 13. Support Lifecycle
 
-Versions that no longer receive upstream maintenance must be reviewed.
+Review support status when:
 
-The project may discontinue support when security, compatibility, or maintenance requirements cannot be met.
+- A major shell version is released
+- A version reaches end of maintenance
+- A platform changes its shell distribution or behavior
+- A required capability is deprecated
+- CI coverage is lost or unreliable
+- A critical regression appears
 
-12. Compatibility and Failure Handling
+To deprecate a target:
 
-Configuration must distinguish between required and optional capabilities.
+1. Document the reason.
+2. Identify affected shells, platforms, and versions.
+3. Assess migration impact.
+4. Update the compatibility matrix.
+5. Communicate the change.
+6. Remove obsolete validation once the decision is final.
 
-Condition| Expected behavior
-Unsupported shell version| Report incompatibility and avoid unsupported initialization
-Missing optional executable| Skip the integration
-Missing required capability| Disable the affected component and report the limitation
-Optional integration failure| Continue normal shell initialization
-Invalid core configuration| Report the configuration error
-Unsupported platform feature| Skip the affected platform-specific behavior
-Missing optional configuration file| Continue with available configuration
+## 14. Open Decisions
 
-Failure handling must be consistent with the component's documented responsibility.
+The following must be recorded before a stable compatibility commitment is published:
 
-An optional feature failure must not unnecessarily prevent normal shell operation.
+- Confirmation of the Bash 4.4 minimum through CI
+- Minimum Fish, Nushell, and Zsh versions
+- Windows environments for Bash and Zsh
+- Windows validation requirements for Fish
+- Minimum versions for optional integrations
+- Final CI matrix of operating systems and shell versions
+- Stable support guarantees for each combination
 
-13. Support Lifecycle
-
-Compatibility commitments must remain maintainable over time.
-
-The project should review:
-
-- Upstream shell releases.
-- Security updates.
-- Deprecated shell features.
-- Operating system changes.
-- External tool compatibility.
-- CI coverage.
-- Reported regressions.
-- Validation evidence.
-
-A compatibility target may change status when its validation evidence or upstream support situation changes.
-
-Changes must be documented rather than silently removing support.
-
-13.1 Support review
-
-Support status should be reviewed when:
-
-- A new major shell version is released.
-- A supported version reaches end of maintenance.
-- A platform changes its shell distribution or runtime behavior.
-- A required native capability is deprecated.
-- CI coverage is removed or becomes unreliable.
-- A critical compatibility regression is discovered.
-
-13.2 Deprecation process
-
-Deprecating a compatibility target requires:
-
-1. Documenting the reason.
-2. Identifying affected shells, platforms, and versions.
-3. Assessing migration impact.
-4. Updating the compatibility matrix.
-5. Communicating the change.
-6. Removing obsolete validation only after the deprecation decision is established.
-
-14. Future Compatibility Decisions
-
-The following decisions remain open until implementation and CI validation establish reliable requirements:
-
-- Minimum supported Bash version.
-- Minimum supported Fish version.
-- Minimum supported Nushell version.
-- Minimum supported Zsh version.
-- Exact Windows environments for Bash and Zsh.
-- Windows validation requirements for Fish.
-- Minimum supported versions for optional integrations.
-- Final CI operating system and shell version matrix.
-- Stable support guarantees for each combination.
-
-These decisions must be recorded before a stable compatibility commitment is published.
-
-15. Acceptance Criteria
+## 15. Acceptance Criteria
 
 This document is accepted when:
 
-- All five official shells are documented.
-- PowerShell 7+ is explicitly established as the PowerShell compatibility boundary.
-- Linux, macOS, and Windows support expectations are defined.
-- Native and subsystem-based environments are distinguished.
-- Shell-specific compatibility requirements are documented.
-- Supported, Partially Supported, and Unsupported classifications are defined.
-- Pending Validation is distinguished from a support classification.
-- The compatibility matrix records validation status.
-- Syntax and runtime validation requirements are established.
-- External tool compatibility is treated independently.
-- Version upgrades and deprecation follow a documented process.
-- Compatibility claims are backed by validation evidence.
+- [ ] All five official shells are documented.
+- [ ] PowerShell 7+ is the stated PowerShell compatibility boundary.
+- [ ] Linux, macOS, and Windows expectations are defined.
+- [ ] Native and subsystem-based environments are distinguished.
+- [ ] Shell-specific requirements are documented.
+- [ ] Supported, Partially Supported, and Unsupported are defined.
+- [ ] Pending Validation is distinguished from a support classification.
+- [ ] The compatibility matrix records validation status.
+- [ ] Syntax and runtime validation requirements are established.
+- [ ] External tool compatibility is treated independently.
+- [ ] Version upgrades and deprecation follow a documented process.
+- [ ] Compatibility claims are backed by validation evidence.
 
 ---
 
-<div align="center">HETFS LTD. — Code for a Brighter Future
-
-</div>
+**HETFS LTD. — Code for a Brighter Future**
