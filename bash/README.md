@@ -1,22 +1,22 @@
 # HETFS Shell Config: Bash
 
-A modular Bash configuration for consistent, predictable interactive shells. It targets **Bash 4.4+** on Linux, macOS, Windows Subsystem for Linux (WSL), and MSYS.
+A modular configuration for consistent, predictable interactive Bash shells. It targets Bash 4.4+ on Linux, macOS, Windows Subsystem for Linux (WSL), and MSYS.
 
 ## Overview
 
-`.bashrc` is the single entry point. Initialization is split into focused modules, following these principles:
+`.bashrc` is the single entry point, with initialization split into focused modules:
 
-- Modular design with clear ownership boundaries
-- Interactive-only initialization
-- No installation, network access, or destructive operations during startup
-- Optional integrations that fail gracefully
-- User-owned local overrides
-- Compatibility with native Bash startup behavior
+- Interactive-only initialization.
+- No installation, network access, or destructive operations during startup.
+- Optional integrations that fail gracefully.
+- Configurable precedence for aliases and functions.
+- User-owned local overrides.
+- Compatibility with native Bash startup behavior.
 
 ## Requirements
 
 | Requirement | Details |
-| --- | --- |
+|---|---|
 | Bash | 4.4 or newer |
 | Operating system | Linux, macOS, WSL, or MSYS |
 | Home directory | Required for the default local configuration path |
@@ -29,14 +29,9 @@ Back up your existing startup files, then make the repository's `.bashrc` your B
 
 ### macOS
 
-The system Bash (3.2) does not meet the 4.4+ requirement. The setup script installs or upgrades Bash through Homebrew and makes it your login shell.
+The system Bash (3.2) is too old. The setup script installs or upgrades Bash through Homebrew and makes it your login shell.
 
-**Prerequisites:**
-
-- [Homebrew](https://brew.sh)
-- A regular user account with `sudo` access
-
-From the repository root, run the script **without** `sudo`:
+You need [Homebrew](https://brew.sh) and a regular user account with `sudo` access. From the repository root, run the script **without** `sudo`:
 
 ```bash
 bash scripts/macos/setup-bash.sh
@@ -46,14 +41,14 @@ The script:
 
 1. Checks the operating system and user, then locates Homebrew.
 2. Updates Homebrew and installs or upgrades Bash.
-3. Confirms that the installed version is 4.4 or newer.
+3. Confirms that the version is 4.4 or newer.
 4. Adds the new Bash to `/etc/shells` if needed.
 5. Adds a managed block to your login profile.
 6. Changes your login shell if needed.
 
-#### Login Profile
+#### Login profile
 
-The script uses the first existing file from this list, or creates `~/.bash_profile`:
+The script uses the first of these that exists, or creates `~/.bash_profile`:
 
 1. `~/.bash_profile`
 2. `~/.bash_login`
@@ -66,7 +61,7 @@ The managed block sits between these markers:
 # <<< HETFS macOS Bash <<<
 ```
 
-It initializes Homebrew and sources `~/.bashrc`, unless an existing source line is detected. Existing profiles are backed up with a timestamp before the block is added. If the block already exists, the profile is left unchanged.
+It initializes Homebrew and sources `~/.bashrc`, unless an existing source line is detected. An existing profile is backed up with a timestamp first. If the block is already present, the profile is left unchanged.
 
 #### Verify
 
@@ -105,7 +100,7 @@ This does not remove Homebrew Bash, its `/etc/shells` entry, or the profile bloc
 ## Modules
 
 | Group | Module | Responsibility |
-| --- | --- | --- |
+|---|---|---|
 | Core | `environment.bash` | Environment variables and XDG defaults |
 | Core | `editor.bash` | Editor resolution |
 | Core | `platform.bash` | Platform detection and behavior |
@@ -124,34 +119,35 @@ This does not remove Homebrew Bash, its `/etc/shells` entry, or the profile bloc
 | Integration | `starship.bash` | Starship prompt |
 | Prompt | `prompt.bash` | Native fallback prompt |
 
-Alias modules should not overwrite user-defined commands, aliases, or functions. The native prompt preserves an active Starship prompt.
+The native prompt does not replace an active Starship prompt.
 
 ## Initialization
 
-### Loading Order
+### Loading order
+
+Some modules depend on earlier ones, so order matters:
 
 1. Check that the shell is interactive.
 2. Check the disable switch.
 3. Validate the Bash version.
 4. Resolve the module directory.
-5. Load core modules.
-6. Load utilities.
-7. Load application aliases.
-8. Load integrations.
-9. Load the native prompt.
-10. Load user overrides.
-11. Clean up.
+5. Load configuration precedence settings.
+6. Load core modules.
+7. Load utilities.
+8. Load application aliases.
+9. Load integrations.
+10. Load the native prompt.
+11. Load user overrides.
+12. Clean up.
 
-The order matters because some modules depend on earlier ones.
-
-### Failure Handling
+### Failure handling
 
 | Situation | Core modules | Optional modules |
-| --- | --- | --- |
+|---|---|---|
 | Missing | Initialization stops | Skipped |
-| Fails to load | Initialization stops and reports the module | Reports the failure and continues |
+| Fails to load | Initialization stops and reports the module | Failure is reported and loading continues |
 
-### Disabling the Configuration
+### Disabling the configuration
 
 Set this before `.bashrc` is sourced:
 
@@ -167,6 +163,21 @@ unset HETFS_BASH_DISABLE
 
 `BASHRC_DISABLE` is deprecated but still supported.
 
+## Alias and Function Precedence
+
+Set `HETFS_CONFIG_PRECEDENCE` before `.bashrc` is sourced:
+
+| Value | Behavior |
+|---|---|
+| `user` | Default. Preserves existing aliases and functions. |
+| `hetfs` | HETFS definitions replace conflicting ones that exist when the modules load. |
+
+```bash
+export HETFS_CONFIG_PRECEDENCE=hetfs
+```
+
+An invalid value produces a warning and falls back to `user`. External executables do not prevent HETFS from defining aliases. Because `local.bash` loads last, your definitions there override HETFS ones under either setting.
+
 ## Editor Configuration
 
 `editor.bash` exports `EDITOR` and `VISUAL`, choosing in this order:
@@ -176,10 +187,10 @@ unset HETFS_BASH_DISABLE
 3. An existing `EDITOR`
 4. The first available of `nvim`, `vim`, `vi`, `code`, `codium`, `nano`, `micro`, `notepad++`, `notepad`
 
-A valid override sets both variables. Otherwise, existing preferences are preserved.
+A valid override sets both variables. Otherwise, existing preferences are preserved. The override accepts a command name or path:
 
 ```bash
-export HETFS_EDITOR_OVERRIDE=nvim   # command name or path
+export HETFS_EDITOR_OVERRIDE=nvim
 ```
 
 When Neovim is selected and `vim` is not defined, a `vim` alias is created.
@@ -203,13 +214,12 @@ mkcd() {
 
 Each module should:
 
-- Have one responsibility and a descriptive `.bash` filename
-- Check for external commands before using them
-- Fail gracefully when optional dependencies are missing
-- Avoid installation, network access, and destructive operations
-- Avoid unnecessary global variables
-- Be safe to source repeatedly
-- Include ShellCheck directives where needed
+- Have one responsibility and a descriptive `.bash` filename.
+- Check for external commands before using them.
+- Fail gracefully when optional dependencies are missing.
+- Avoid installation, network access, destructive operations, and unnecessary globals.
+- Be safe to source repeatedly.
+- Include ShellCheck directives where needed.
 
 ```bash
 # HETFS Shell Config
@@ -225,7 +235,7 @@ command -v example >/dev/null 2>&1 || return 0
 ## Ownership
 
 | Path | Owner |
-| --- | --- |
+|---|---|
 | `bash/.bashrc` and `bash/modules/*.bash` | HETFS |
 | `scripts/macos/setup-bash.sh` | HETFS |
 | Managed block in the login profile | HETFS |
@@ -234,17 +244,26 @@ command -v example >/dev/null 2>&1 || return 0
 
 ## Development and Validation
 
+Run from the repository root.
+
 ```bash
+# Syntax
 bash -n bash/.bashrc
 bash -n scripts/macos/setup-bash.sh
 find bash/modules -type f -name '*.bash' -print0 |
   xargs -0 -r -n 1 bash -n
 
+# Static analysis
 shellcheck --shell=bash \
-  bash/.bashrc bash/modules/*.bash scripts/macos/setup-bash.sh
+  bash/.bashrc \
+  bash/modules/*.bash \
+  scripts/macos/setup-bash.sh
+
+# Startup tests
+bash tests/bash/test-startup.sh
 ```
 
-Syntax checks do not verify the setup script's behavior, so test it on macOS before release. Run the Bash startup test suite when the project has it enabled.
+Syntax checks do not verify the setup script's behavior. Test it on macOS before release.
 
 ## Design Principle
 
