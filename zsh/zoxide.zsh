@@ -12,24 +12,35 @@
 (( $+commands[zoxide] )) || return 0
 
 # Avoid repeated initialization and helper registration.
-if (( ${+_HETFS_ZSH_ZOXIDE_LOADED} )); then
-  return 0
-fi
+(( ${+_HETFS_ZSH_ZOXIDE_LOADED} )) && return 0
 
 # ---------------------------------------------------------------------------
 # Native Zsh integration
 # ---------------------------------------------------------------------------
 
-# Preserve existing z and zi commands rather than replacing user definitions.
-if (( ! $+commands[z] && ! $+functions[z] &&
-      ! $+aliases[z] && ! $+commands[zi] &&
-      ! $+functions[zi] && ! $+aliases[zi] )); then
+_hetfs_zoxide_initialized=0
 
+# Preserve existing z and zi commands rather than replacing user definitions.
+# If either command exists, skip native initialization intentionally.
+if (( $+commands[z] || $+functions[z] || $+aliases[z] ||
+      $+commands[zi] || $+functions[zi] || $+aliases[zi] )); then
+  _hetfs_zoxide_initialized=1
+else
   typeset _hetfs_zoxide_init
 
+  # Generate the native integration.
   if _hetfs_zoxide_init="$(command zoxide init zsh 2>/dev/null)" &&
      [[ -n "$_hetfs_zoxide_init" ]]; then
-    eval "$_hetfs_zoxide_init"
+
+    # Validate generated Zsh syntax before evaluating it.
+    if print -r -- "$_hetfs_zoxide_init" | command zsh -n &&
+       eval "$_hetfs_zoxide_init"; then
+      _hetfs_zoxide_initialized=1
+    else
+      print -u2 -- 'HETFS: Zoxide Zsh initialization failed.'
+    fi
+  else
+    print -u2 -- 'HETFS: Unable to generate Zoxide Zsh initialization.'
   fi
 
   unset _hetfs_zoxide_init
@@ -160,4 +171,10 @@ fi
 # Completion marker
 # ---------------------------------------------------------------------------
 
-typeset -g _HETFS_ZSH_ZOXIDE_LOADED=1
+# Mark the module loaded only after successful native initialization
+# or an intentional skip because z or zi already exists.
+if (( _hetfs_zoxide_initialized )); then
+  typeset -g _HETFS_ZSH_ZOXIDE_LOADED=1
+fi
+
+unset _hetfs_zoxide_initialized
