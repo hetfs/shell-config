@@ -10,6 +10,7 @@
 #   - Initialize zoxide's native Bash integration.
 #   - Provide helper commands for managing the zoxide database.
 #   - Preserve existing user-defined commands.
+#   - Avoid repeated initialization.
 #   - Allow users to disable the integration explicitly.
 #
 # No installation, network access, or filesystem modifications.
@@ -19,9 +20,14 @@
 
 [[ -n ${HETFS_BASH_DISABLE_ZOXIDE-} ]] && return 0
 
-# --- zoxide availability -----------------------------------------------------
+# --- Zoxide availability -----------------------------------------------------
 
-command -v zoxide >/dev/null 2>&1 || return 0
+# Require an executable, not a shell function or alias named zoxide.
+type -P zoxide >/dev/null 2>&1 || return 0
+
+# --- Idempotency -------------------------------------------------------------
+
+[[ -n ${__HETFS_BASH_ZOXIDE_LOADED-} ]] && return 0
 
 # --- Native Bash integration -------------------------------------------------
 
@@ -29,8 +35,9 @@ command -v zoxide >/dev/null 2>&1 || return 0
 if ! command -v z >/dev/null 2>&1 &&
    ! command -v zi >/dev/null 2>&1; then
 
-  if __hetfs_zoxide_init="$(zoxide init bash 2>/dev/null)" &&
-     [[ -n $__hetfs_zoxide_init ]]; then
+  __hetfs_zoxide_init="$(command zoxide init bash 2>/dev/null)"
+
+  if [[ -n $__hetfs_zoxide_init ]]; then
     eval "$__hetfs_zoxide_init"
   fi
 
@@ -44,13 +51,12 @@ fi
 # Add a directory to the zoxide database.
 if ! command -v za >/dev/null 2>&1; then
   za() {
-    local path="${1:-$PWD}"
-
     if (( $# > 1 )); then
       printf 'Usage: za [path]\n' >&2
       return 2
     fi
 
+    local path="${1:-$PWD}"
     command zoxide add -- "$path"
   }
 fi
@@ -103,7 +109,6 @@ if ! command -v zc >/dev/null 2>&1; then
 
     mapfile -t directories <<< "$output"
 
-    # Ignore empty lines.
     for directory in "${directories[@]}"; do
       [[ -n $directory ]] && (( count += 1 ))
     done
@@ -113,17 +118,17 @@ if ! command -v zc >/dev/null 2>&1; then
       return 0
     fi
 
-    if [[ ! -t 0 && ! -r /dev/tty ]]; then
+    # Require a terminal so cleanup cannot be confirmed accidentally
+    # through a redirected or piped input stream.
+    if [[ ! -r /dev/tty ]]; then
       printf 'Cannot confirm database cleanup without a terminal.\n' >&2
       return 1
     fi
 
     printf 'Remove all %d zoxide database entries? [y/N] ' "$count" >&2
 
-    if [[ -r /dev/tty ]]; then
-      IFS= read -r answer </dev/tty || return 1
-    else
-      IFS= read -r answer || return 1
+    if ! IFS= read -r answer </dev/tty; then
+      return 1
     fi
 
     case $answer in
@@ -152,3 +157,7 @@ if ! command -v zc >/dev/null 2>&1; then
     printf 'Zoxide database cleared.\n'
   }
 fi
+
+# --- Completion marker -------------------------------------------------------
+
+__HETFS_BASH_ZOXIDE_LOADED=1
