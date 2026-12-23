@@ -124,7 +124,7 @@ alias heads='git log --oneline --decorate'
 # File operations
 # ============================================================
 
-alias lsd='git ls-files --debug'
+alias glsd='git ls-files --debug'
 alias lsfn='git ls-files --full-name'
 alias lsio='git ls-files --ignored --others --exclude-standard'
 
