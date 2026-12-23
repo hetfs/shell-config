@@ -14,12 +14,15 @@
 #   Docker Compose v2 for Compose aliases
 #
 # Notes:
-#   - This file only defines aliases.
+#   - This module only defines aliases.
 #   - It does not install Docker or modify Docker configuration.
+#   - Docker Compose aliases require Compose v2.
 #   - Destructive cleanup commands retain Docker's confirmation prompts.
 # =============================================================================
 
-# --- Docker availability -----------------------------------------------------
+# ---------------------------------------------------------------------------
+# Docker availability
+# ---------------------------------------------------------------------------
 
 command -v docker >/dev/null 2>&1 || return 0
 
