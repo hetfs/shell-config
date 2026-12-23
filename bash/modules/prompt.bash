@@ -8,26 +8,32 @@
 #
 # Responsibilities:
 #   - Provide a lightweight native Bash prompt.
-#   - Defer to Starship when its integration is active.
-#   - Preserve an existing user-defined PS1.
-#   - Allow users to disable the native prompt explicitly.
+#   - Defer to Starship when successfully initialized.
+#   - Preserve explicitly user-owned prompts.
+#   - Allow users to disable native prompt configuration.
 #
 # No external commands, installation, network access, or filesystem changes.
 # =============================================================================
 
-# --- Disable switch ----------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Disable switch
+# ---------------------------------------------------------------------------
 
 [[ -n ${HETFS_BASH_DISABLE_PROMPT-} ]] && return 0
 
-# --- Prompt ownership --------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Prompt ownership
+# ---------------------------------------------------------------------------
 
-# Starship owns the prompt when its integration initialized successfully.
+# Starship owns the prompt when its integration is active.
 [[ ${HETFS_BASH_PROMPT_ENGINE-} == starship ]] && return 0
 
-# Respect an existing prompt configured by the user or another integration.
-[[ -n ${PS1-} ]] && return 0
+# Preserve an explicitly user-managed prompt.
+[[ -n ${HETFS_BASH_PRESERVE_PROMPT-} ]] && return 0
 
-# --- Terminal colors ---------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Terminal colors
+# ---------------------------------------------------------------------------
 
 if [[ -n ${TERM-} &&
       ${TERM} != dumb &&
@@ -43,15 +49,15 @@ else
   __hetfs_prompt_symbol=''
 fi
 
-# --- Native prompt -----------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Native prompt
+# ---------------------------------------------------------------------------
 
-# Format:
-#   user@host:~/current-directory $
-#
-# Bash prompt escapes are evaluated by Bash when displaying PS1.
 PS1="${__hetfs_prompt_user}\u@\h${__hetfs_prompt_reset}:${__hetfs_prompt_path}\w${__hetfs_prompt_reset} ${__hetfs_prompt_symbol}\\$ ${__hetfs_prompt_reset}"
 
-# --- Cleanup -----------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Cleanup
+# ---------------------------------------------------------------------------
 
 unset __hetfs_prompt_reset
 unset __hetfs_prompt_user
