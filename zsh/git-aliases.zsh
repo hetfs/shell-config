@@ -1,5 +1,4 @@
-# HETFS Shell Config
-# Git aliases
+# HETFS Shell Config — Git aliases.
 # SPDX-License-Identifier: MIT
 #
 # Git-specific interactive Zsh aliases.
@@ -12,256 +11,252 @@
 
 (( $+commands[git] )) || return 0
 
-# ============================================================
-# Basic operations
-# ============================================================
+# ---------------------------------------------------------------------------
+# Idempotency
+# ---------------------------------------------------------------------------
 
-alias a='git add'
-alias aa='git add --all'
-alias ap='git add --patch'
-alias au='git add --update'
-alias s='git status -sb'
-alias ss='git status --short'
-alias ssb='git status --short --branch'
-alias st='git status'
-alias c='git commit'
-alias cm='git commit --message'
+(( ${+_HETFS_ZSH_GIT_ALIASES_INITIALIZED} )) && return 0
 
-# ============================================================
-# Branch operations
-# ============================================================
+# ---------------------------------------------------------------------------
+# Configuration precedence
+# ---------------------------------------------------------------------------
+#
+# user (default):
+#   Preserve existing user aliases and functions.
+#
+# hetfs:
+#   HETFS definitions take precedence over conflicting aliases and functions.
+#
+# Invalid values:
+#   Warn and fall back to user precedence.
+#
+# External executables do not participate in ownership decisions.
 
-alias b='git branch'
-alias bv='git branch -v'
-alias bra='git branch -a'
-alias bm='git branch --merged'
-alias bnm='git branch --no-merged'
-alias bed='git branch --edit-description'
-alias bsd='git branch --show-current'
-alias cob='git checkout -b'
-alias current='git symbolic-ref --short HEAD'
-alias default='git symbolic-ref --short refs/remotes/origin/HEAD'
+() {
+  local precedence="${HETFS_CONFIG_PRECEDENCE:-user}"
+  local name
+  local definition
 
-# ============================================================
-# Checkout operations
-# ============================================================
+  case "$precedence" in
+    user|hetfs)
+      ;;
+    *)
+      print -u2 -- \
+        "HETFS Zsh: invalid HETFS_CONFIG_PRECEDENCE '${precedence}'; using 'user'."
+      precedence=user
+      ;;
+  esac
 
-alias co='git checkout'
-alias cog='git checkout --guess'
-alias cong='git checkout --no-guess'
+  # -------------------------------------------------------------------------
+  # Git alias definitions
+  # -------------------------------------------------------------------------
+  #
+  # Keep this collection aligned with bash/modules/git-aliases.bash.
+  #
+  # The associative array provides a single definition source and avoids
+  # introducing a global helper function.
 
-# ============================================================
-# Commit operations
-# ============================================================
+  local -A git_aliases=(
+    # Basic operations
+    a 'git add'
+    aa 'git add --all'
+    ap 'git add --patch'
+    au 'git add --update'
+    s 'git status -sb'
+    ss 'git status --short'
+    ssb 'git status --short --branch'
+    st 'git status'
+    c 'git commit'
+    cm 'git commit --message'
 
-alias ca='git commit --amend'
-alias cam='git commit --amend --message'
-alias cane='git commit --amend --no-edit'
-alias caa='git commit --amend --all'
-alias caam='git commit --amend --all --message'
-alias caane='git commit --amend --all --no-edit'
-alias ci='git commit --interactive'
+    # Branch operations
+    b 'git branch'
+    bv 'git branch -v'
+    bra 'git branch -a'
+    bm 'git branch --merged'
+    bnm 'git branch --no-merged'
+    bed 'git branch --edit-description'
+    bsd 'git branch --show-current'
+    cob 'git checkout -b'
+    current 'git symbolic-ref --short HEAD'
+    default 'git symbolic-ref --short refs/remotes/origin/HEAD'
 
-# ============================================================
-# Cherry-pick operations
-# ============================================================
+    # Checkout operations
+    co 'git checkout'
+    cog 'git checkout --guess'
+    cong 'git checkout --no-guess'
 
-alias gcherry='git cherry-pick'
-alias cpa='git cherry-pick --abort'
-alias cpc='git cherry-pick --continue'
-alias cpn='git cherry-pick --no-commit'
-alias cpnx='git cherry-pick --no-commit -x'
+    # Commit operations
+    ca 'git commit --amend'
+    cam 'git commit --amend --message'
+    cane 'git commit --amend --no-edit'
+    caa 'git commit --amend --all'
+    caam 'git commit --amend --all --message'
+    caane 'git commit --amend --all --no-edit'
+    ci 'git commit --interactive'
 
-# ============================================================
-# Diff operations
-# ============================================================
+    # Cherry-pick operations
+    gcherry 'git cherry-pick'
+    cpa 'git cherry-pick --abort'
+    cpc 'git cherry-pick --continue'
+    cpn 'git cherry-pick --no-commit'
+    cpnx 'git cherry-pick --no-commit -x'
 
-alias gd='git diff'
-alias dd='git diff'
-alias gdc='git diff --cached'
-alias ds='git diff --staged'
-alias dwd='git diff --word-diff'
+    # Diff operations
+    gd 'git diff'
+    dd 'git diff'
+    gdc 'git diff --cached'
+    ds 'git diff --staged'
+    dwd 'git diff --word-diff'
 
-# ============================================================
-# Fetch operations
-# ============================================================
+    # Fetch operations
+    f 'git fetch'
+    fa 'git fetch --all'
+    fav 'git fetch --all --verbose'
+    fap 'git fetch --all --prune'
 
-alias f='git fetch'
-alias fa='git fetch --all'
-alias fav='git fetch --all --verbose'
-alias fap='git fetch --all --prune'
+    # Grep operations
+    g 'git grep'
+    gg 'git grep'
+    gn 'git grep -n'
 
-# ============================================================
-# Grep operations
-# ============================================================
+    # Log operations
+    # Keep l and ll available for directory-listing tools.
+    gl 'git log'
+    lo 'git log --oneline'
+    lor 'git log --oneline --reverse'
+    lp 'git log --patch'
+    lfp 'git log --first-parent'
+    lto 'git log --topo-order'
 
-alias g='git grep'
-alias gg='git grep'
-alias gn='git grep -n'
+    lg "git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
 
-# ============================================================
-# Log operations
-# ============================================================
+    gll "git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
 
-# Keep l and ll available for eza directory listings.
-alias gl='git log'
-alias glo='git log --oneline'
-alias lor='git log --oneline --reverse'
-alias lp='git log --patch'
-alias lfp='git log --first-parent'
-alias lto='git log --topo-order'
+    heads 'git log --oneline --decorate'
 
-alias lg="git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit"
+    # File operations
+    glsd 'git ls-files --debug'
+    lsfn 'git ls-files --full-name'
+    lsio 'git ls-files --ignored --others --exclude-standard'
 
-alias gll="git log --graph --decorate --pretty=format:'%C(yellow)%h%Creset -%C(auto)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset'"
+    # Merge operations
+    m 'git merge'
+    ma 'git merge --abort'
+    mc 'git merge --continue'
+    mncnf 'git merge --no-commit --no-ff'
 
-alias heads='git log --oneline --decorate'
+    # Pull operations
+    p 'git pull'
+    pf 'git pull --ff-only'
+    pr 'git pull --rebase'
+    prp 'git pull --rebase=merges'
 
-# ============================================================
-# File operations
-# ============================================================
+    # Push operations
+    put 'git push'
+    publish 'git push --set-upstream origin HEAD'
 
-alias gfiles='git ls-files'
-alias glsd='git ls-files --debug'
-alias lsfn='git ls-files --full-name'
-alias lsio='git ls-files --ignored --others --exclude-standard'
+    # Rebase operations
+    rb 'git rebase'
+    rba 'git rebase --abort'
+    rbc 'git rebase --continue'
+    rbs 'git rebase --skip'
+    rbi 'git rebase --interactive'
+    rbiu 'git rebase --interactive @{upstream}'
 
-# ============================================================
-# Merge operations
-# ============================================================
+    # Reflog operations
+    rl 'git reflog'
 
-alias m='git merge'
-alias ma='git merge --abort'
-alias mc='git merge --continue'
-alias mncnf='git merge --no-commit --no-ff'
+    # Remote operations
+    rr 'git remote'
+    rrs 'git remote show'
+    rru 'git remote update'
+    rrp 'git remote prune'
 
-# ============================================================
-# Pull operations
-# ============================================================
+    # Revert operations
+    rv 'git revert'
+    rvnc 'git revert --no-commit'
 
-alias p='git pull'
-alias pf='git pull --ff-only'
-alias pr='git pull --rebase'
-alias prp='git pull --rebase=merges'
+    # Show branch
+    sb 'git show-branch'
+    sbdo 'git show-branch --date-order'
+    sbto 'git show-branch --topo-order'
 
-# ============================================================
-# Push operations
-# ============================================================
+    # Submodules
+    sm 'git submodule'
+    smi 'git submodule init'
+    sma 'git submodule add'
+    sms 'git submodule sync'
+    smu 'git submodule update'
+    smui 'git submodule update --init'
+    smuir 'git submodule update --init --recursive'
 
-alias put='git push'
-alias publish='git push --set-upstream origin HEAD'
+    # Stash operations
+    wip 'git stash push --include-untracked -m wip'
+    unwip 'git stash pop'
+    snapshot 'git stash push -m snapshot'
+    stashes 'git stash list'
 
-# ============================================================
-# Rebase operations
-# ============================================================
+    # Undo operations
+    uncommit 'git reset --soft HEAD~1'
+    unadd 'git reset HEAD'
+    undo 'git reset --soft HEAD~1'
 
-alias rb='git rebase'
-alias rba='git rebase --abort'
-alias rbc='git rebase --continue'
-alias rbs='git rebase --skip'
-alias rbi='git rebase --interactive'
-alias rbiu='git rebase --interactive @{upstream}'
+    # Repository information
+    chart 'git shortlog -sn'
+    summary 'git shortlog -sne'
+    aliases "git config --get-regexp '^alias\.'"
+    tags 'git tag --list'
 
-# ============================================================
-# Reflog operations
-# ============================================================
+    upstream-branch 'git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"'
+    inbound 'git log .."@{upstream}"'
+    outbound 'git log "@{upstream}"..'
+    last-tag 'git describe --tags --abbrev=0'
+    last-tagged 'git describe --tags --abbrev=0 --always'
+    refs-by-date "git for-each-ref --sort=-committerdate --format='%(refname:short)'"
 
-alias rl='git reflog'
+    # Workflow operations
+    get 'git pull --ff-only'
+    fixup 'git commit --fixup'
+    assume 'git update-index --assume-unchanged'
+    unassume 'git update-index --no-assume-unchanged'
+    ours 'git checkout --ours --'
+    theirs 'git checkout --theirs --'
 
-# ============================================================
-# Remote operations
-# ============================================================
+    # Safe cleanup previews
+    clean-preview 'git clean --dry-run'
+    clean-ignored-preview 'git clean --dry-run -X'
+    clean-all-preview 'git clean --dry-run -x'
 
-alias rr='git remote'
-alias rrs='git remote show'
-alias rru='git remote update'
-alias rrp='git remote prune'
+    # Graph and history
+    graph 'git log --graph --oneline --decorate --all'
+    orphans 'git fsck --unreachable'
+    whatchanged 'git whatchanged'
+    whatis 'git show --name-status'
+  )
 
-# ============================================================
-# Revert operations
-# ============================================================
+  # -------------------------------------------------------------------------
+  # Apply ownership policy
+  # -------------------------------------------------------------------------
 
-alias rv='git revert'
-alias rvnc='git revert --no-commit'
+  for name in ${(k)git_aliases}; do
+    definition="${git_aliases[$name]}"
 
-# ============================================================
-# Show branch
-# ============================================================
+    if [[ "$precedence" == hetfs ]]; then
+      unalias "$name" 2>/dev/null
+      unfunction "$name" 2>/dev/null
+    fi
 
-alias sb='git show-branch'
-alias sbdo='git show-branch --date-order'
-alias sbto='git show-branch --topo-order'
+    if (( ! $+aliases[$name] && ! $+functions[$name] )); then
+      alias "${name}=${definition}"
+    fi
+  done
 
-# ============================================================
-# Submodules
-# ============================================================
+  # -------------------------------------------------------------------------
+  # Completion marker
+  # -------------------------------------------------------------------------
+  #
+  # Set only after all definitions have been processed.
 
-alias sm='git submodule'
-alias smi='git submodule init'
-alias sma='git submodule add'
-alias sms='git submodule sync'
-alias smu='git submodule update'
-alias smui='git submodule update --init'
-alias smuir='git submodule update --init --recursive'
-
-# ============================================================
-# Stash operations
-# ============================================================
-
-alias wip='git stash push --include-untracked -m wip'
-alias unwip='git stash pop'
-alias snapshot='git stash push -m snapshot'
-alias stashes='git stash list'
-
-# ============================================================
-# Undo operations
-# ============================================================
-
-alias uncommit='git reset --soft HEAD~1'
-alias unadd='git reset HEAD'
-alias undo='git reset --soft HEAD~1'
-
-# ============================================================
-# Repository information
-# ============================================================
-
-alias gtop='git rev-parse --show-toplevel'
-alias chart='git shortlog -sn'
-alias summary='git shortlog -sne'
-alias aliases="git config --get-regexp '^alias\.'"
-alias tags='git tag --list'
-
-alias upstream-branch='git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"'
-alias inbound='git log .."@{upstream}"'
-alias outbound='git log "@{upstream}"..'
-alias last-tag='git describe --tags --abbrev=0'
-alias last-tagged='git describe --tags --abbrev=0 --always'
-alias refs-by-date="git for-each-ref --sort=-committerdate --format='%(refname:short)'"
-
-# ============================================================
-# Workflow operations
-# ============================================================
-
-alias get='git pull --ff-only'
-alias fixup='git commit --fixup'
-alias assume='git update-index --assume-unchanged'
-alias unassume='git update-index --no-assume-unchanged'
-alias ours='git checkout --ours --'
-alias theirs='git checkout --theirs --'
-
-# ============================================================
-# Safe cleanup previews
-# ============================================================
-
-alias clean-preview='git clean --dry-run'
-alias clean-ignored-preview='git clean --dry-run -X'
-alias clean-all-preview='git clean --dry-run -x'
-
-# ============================================================
-# Graph and history
-# ============================================================
-
-alias graph='git log --graph --oneline --decorate --all'
-alias orphans='git fsck --unreachable'
-alias whatchanged='git whatchanged'
-alias whatis='git show --name-status'
+  typeset -g _HETFS_ZSH_GIT_ALIASES_INITIALIZED=1
+}
