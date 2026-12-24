@@ -9,7 +9,7 @@
 # Responsibilities:
 #   - Initialize zoxide's native Bash integration.
 #   - Provide helper commands for managing the zoxide database.
-#   - Preserve existing user-defined commands.
+#   - Respect HETFS configuration ownership precedence.
 #   - Avoid repeated initialization.
 #   - Allow users to disable the integration explicitly.
 #
@@ -29,67 +29,87 @@ type -P zoxide >/dev/null 2>&1 || return 0
 
 [[ -n ${__HETFS_BASH_ZOXIDE_LOADED-} ]] && return 0
 
+# The ownership module is loaded by .bashrc before optional integrations.
+if ! declare -F __hetfs_bash_can_define >/dev/null 2>&1; then
+  printf >&2 'HETFS Bash: Zoxide requires ownership.bash.\n'
+  return 1
+fi
+
 # --- Native Bash integration -------------------------------------------------
 
-__hetfs_bash_zoxide_initialized=0
+__hetfs_bash_zoxide_initialize() {
+  local zoxide_init
 
-# Preserve existing z and zi commands rather than replacing user definitions.
-# If either command already exists, skip native initialization intentionally.
-if command -v z >/dev/null 2>&1 ||
-   command -v zi >/dev/null 2>&1; then
-  __hetfs_bash_zoxide_initialized=1
+  # Preserve existing z/zi definitions in user mode. In hetfs mode,
+  # remove both conflicts before evaluating the generated integration.
+  if ! __hetfs_bash_can_define z ||
+     ! __hetfs_bash_can_define zi; then
+    return 2
+  fi
+
+  if ! zoxide_init="$(command zoxide init bash 2>/dev/null)" ||
+     [[ -z $zoxide_init ]]; then
+    printf >&2 'HETFS: Unable to generate Zoxide Bash initialization.\n'
+    return 1
+  fi
+
+  if ! printf '%s\n' "$zoxide_init" | command bash -n; then
+    printf >&2 'HETFS: Generated Zoxide Bash initialization is invalid.\n'
+    return 1
+  fi
+
+  if ! eval "$zoxide_init"; then
+    printf >&2 'HETFS: Zoxide Bash initialization failed.\n'
+    return 1
+  fi
+
+  return 0
+}
+
+if __hetfs_bash_zoxide_initialize; then
+  __HETFS_BASH_ZOXIDE_NATIVE_INITIALIZED=1
 else
-  # Generate the native integration.
-  if __hetfs_zoxide_init="$(command zoxide init bash 2>/dev/null)" &&
-     [[ -n $__hetfs_zoxide_init ]]; then
+  __hetfs_bash_zoxide_status=$?
 
-    # Validate generated Bash syntax before evaluating it.
-    if printf '%s\n' "$__hetfs_zoxide_init" | bash -n &&
-       eval "$__hetfs_zoxide_init"; then
-      __hetfs_bash_zoxide_initialized=1
-    else
-      printf 'HETFS: Zoxide Bash initialization failed.\n' >&2
-    fi
-  else
-    printf 'HETFS: Unable to generate Zoxide Bash initialization.\n' >&2
+  if (( __hetfs_bash_zoxide_status == 1 )); then
+    :
   fi
 fi
 
-unset __hetfs_zoxide_init
+unset -f __hetfs_bash_zoxide_initialize
+unset __hetfs_bash_zoxide_status
 
-# ---------------------------------------------------------------------------
-# Helper commands
-# ---------------------------------------------------------------------------
+# --- Helper commands ---------------------------------------------------------
 
-# Add a directory to the zoxide database.
-if ! command -v za >/dev/null 2>&1; then
+# Add a directory to the Zoxide database.
+if __hetfs_bash_can_define za; then
   za() {
     if (( $# > 1 )); then
       printf 'Usage: za [path]\n' >&2
       return 2
     fi
 
-    local path="${1:-$PWD}"
+    local path=${1:-$PWD}
     command zoxide add -- "$path"
   }
 fi
 
 # Query matching directories.
-if ! command -v zq >/dev/null 2>&1; then
+if __hetfs_bash_can_define zq; then
   zq() {
     command zoxide query "$@"
   }
 fi
 
 # List matching directories.
-if ! command -v zl >/dev/null 2>&1; then
+if __hetfs_bash_can_define zl; then
   zl() {
     command zoxide query --list "$@"
   }
 fi
 
-# Remove a directory from the zoxide database.
-if ! command -v zr >/dev/null 2>&1; then
+# Remove a directory from the Zoxide database.
+if __hetfs_bash_can_define zr; then
   zr() {
     if (( $# != 1 )); then
       printf 'Usage: zr <path>\n' >&2
@@ -100,8 +120,8 @@ if ! command -v zr >/dev/null 2>&1; then
   }
 fi
 
-# Clear the zoxide database after one confirmation.
-if ! command -v zc >/dev/null 2>&1; then
+# Clear the Zoxide database after one explicit terminal confirmation.
+if __hetfs_bash_can_define zc; then
   zc() {
     local output
     local directory
@@ -111,12 +131,12 @@ if ! command -v zc >/dev/null 2>&1; then
     local -a directories=()
 
     if ! output="$(command zoxide query --list)"; then
-      printf 'Unable to retrieve zoxide database entries.\n' >&2
+      printf 'Unable to retrieve Zoxide database entries.\n' >&2
       return 1
     fi
 
     if [[ -z $output ]]; then
-      printf 'The zoxide database is already empty.\n'
+      printf 'The Zoxide database is already empty.\n'
       return 0
     fi
 
@@ -127,18 +147,16 @@ if ! command -v zc >/dev/null 2>&1; then
     done
 
     if (( count == 0 )); then
-      printf 'The zoxide database is already empty.\n'
+      printf 'The Zoxide database is already empty.\n'
       return 0
     fi
 
-    # Require a terminal so cleanup cannot be confirmed accidentally
-    # through a redirected or piped input stream.
     if [[ ! -r /dev/tty ]]; then
       printf 'Cannot confirm database cleanup without a terminal.\n' >&2
       return 1
     fi
 
-    printf 'Remove all %d zoxide database entries? [y/N] ' "$count" >&2
+    printf 'Remove all %d Zoxide database entries? [y/N] ' "$count" >&2
 
     if ! IFS= read -r answer </dev/tty; then
       return 1
@@ -157,7 +175,7 @@ if ! command -v zc >/dev/null 2>&1; then
       [[ -n $directory ]] || continue
 
       if ! command zoxide remove -- "$directory"; then
-        printf 'Failed to remove zoxide entry: %s\n' "$directory" >&2
+        printf 'Failed to remove Zoxide entry: %s\n' "$directory" >&2
         failed=1
       fi
     done
@@ -173,10 +191,7 @@ fi
 
 # --- Completion marker -------------------------------------------------------
 
-# Mark the module loaded only after successful native initialization
-# or an intentional skip because z or zi already exists.
-if (( __hetfs_bash_zoxide_initialized )); then
-  __HETFS_BASH_ZOXIDE_LOADED=1
-fi
+# Mark the module loaded after its integration and helper registration pass.
+__HETFS_BASH_ZOXIDE_LOADED=1
 
-unset __hetfs_bash_zoxide_initialized
+return 0
