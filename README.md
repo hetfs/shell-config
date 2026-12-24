@@ -8,40 +8,42 @@
 
 ## Overview
 
-HETFS Shell Config provides maintainable, modular configurations for command-line shells. Each uses its shell's native language and startup conventions, with consistent engineering standards rather than forced uniformity.
+HETFS Shell Config provides maintainable, modular configurations for command-line shells. Each implementation uses the shell's native language and startup conventions, while following consistent standards for configuration, organization, and validation.
 
-> **Note:** The project is under active development and has no published release yet.
+> **Development status:** Active development; no release has been published yet.
 
-## Shell Support
+## Supported Shells
 
 | Shell | Minimum version | Status |
 |---|---|---|
 | Bash | 4.4 | In progress |
-| Zsh | To be defined | In progress |
-| Fish | To be defined | Planned |
+| Zsh | Not yet defined | In progress |
+| Fish | Not yet defined | Planned |
 | PowerShell | 7.0 | Planned |
-| Nushell | To be defined | Planned |
+| Nushell | Not yet defined | Planned |
 
-Linux, macOS, and Windows environments are targets, not yet compatibility guarantees. Each shell is validated per platform. macOS ships Bash 3.2, so install a newer Bash there.
+Linux, macOS, and Windows are target platforms, not compatibility guarantees. Support is validated for each shell on each platform.
 
-See [Shell and Platform Support](./docs/architecture/shell-support.md).
+> macOS includes Bash 3.2; install Bash 4.4 or newer to use the supported configuration.
+
+For platform requirements and compatibility details, see [Shell and Platform Support](./docs/architecture/shell-support.md).
 
 ## Getting Started
 
-Each guide covers requirements, setup, configuration, integrations, and validation:
+Each shell guide covers prerequisites, installation, configuration, integrations, and validation:
 
 - [Bash](./bash/README.md)
 - [Zsh](./zsh/README.md)
 
 ## Design Principles
 
-- **Native:** Respect each shell's design and conventions.
-- **Modular:** Give each module a clear responsibility.
-- **Portable:** Handle platform differences explicitly.
-- **Optional integrations:** Never require external tools.
-- **Safe startup:** Keep provisioning separate.
-- **User ownership:** Preserve user-managed configuration.
-- **Validated:** Test before claiming compatibility.
+- **Native:** Use each shell's conventions and capabilities rather than introducing a common abstraction.
+- **Modular:** Keep modules focused on a clear responsibility.
+- **Portable:** Make platform differences explicit and manageable.
+- **Optional integrations:** Avoid requiring external tools.
+- **Safe startup:** Keep provisioning separate from interactive shell startup.
+- **User ownership:** Preserve configuration managed by the user.
+- **Validated:** Verify behavior before documenting platform or shell compatibility.
 
 ## Documentation
 
@@ -55,7 +57,7 @@ Each guide covers requirements, setup, configuration, integrations, and validati
 
 ## Contributing and Security
 
-Read the [Contributing Guide](./CONTRIBUTING.md) before submitting changes. To report a vulnerability privately, follow the [Security Policy](./SECURITY.md).
+Before submitting a change, review the [Contributing Guide](./CONTRIBUTING.md). To report a vulnerability privately, follow the [Security Policy](./SECURITY.md).
 
 ## Related Projects
 
@@ -67,7 +69,7 @@ Read the [Contributing Guide](./CONTRIBUTING.md) before submitting changes. To r
 
 ## License
 
-[MIT License](./LICENSE)
+Released under the [MIT License](./LICENSE).
 
 ---
 
