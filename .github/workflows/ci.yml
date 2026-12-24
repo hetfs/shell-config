@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh shellcheck
+
+      - name: Syntax
+        run: |
+          for f in bash/.bashrc bash/modules/*.bash; do bash -n "$f"; done
+          for f in zsh/.zshenv zsh/.zshrc zsh/*.zsh; do zsh -n "$f"; done
+
+      - name: ShellCheck
+        run: shellcheck --shell=bash --severity=warning bash/.bashrc bash/modules/*.bash
+
+      - name: Tests
+        run: |
+          for t in tests/bash/test-*.sh tests/zsh/test-*.sh; do
+            echo "== $t"
+            bash "$t"
+          done
