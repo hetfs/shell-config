@@ -258,4 +258,4 @@ if (( FAIL_COUNT > 0 )); then
   exit 1
 fi
 
-prntf '%s\n' 'All SSH wrapper tests passed.'
+printf '%s\n' 'All SSH wrapper tests passed.'
