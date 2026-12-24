@@ -1,45 +1,89 @@
-# HETFS Shell Config — core Zsh options.
+# HETFS Shell Config — Zsh history.
 # SPDX-License-Identifier: MIT
 
 # ---------------------------------------------------------------------------
-# Option controls
+# History limits
 # ---------------------------------------------------------------------------
 #
-# HETFS enables these defaults unless the corresponding variable is set to 0.
-#
-# HETFS_ZSH_AUTO_CD=0
-# HETFS_ZSH_NO_BEEP=0
-# HETFS_ZSH_NUMERIC_GLOB_SORT=0
-#
-# Values other than 0 retain the HETFS default.
-# Users can override these options in configuration loaded after this module.
+# Preserve explicitly configured values.
+# Apply HETFS defaults only when the variables are unset or empty.
+
+: "${HISTSIZE:=100000}"
+: "${SAVEHIST:=100000}"
 
 # ---------------------------------------------------------------------------
-# Automatic directory navigation
+# History file
 # ---------------------------------------------------------------------------
+#
+# Preserve an explicitly configured HISTFILE.
+# Prefer the XDG state location when its directory already exists and is
+# writable. Never create directories during shell startup.
 
-if [[ ${HETFS_ZSH_AUTO_CD-1} != 0 ]]; then
-  setopt AUTO_CD
-else
-  unsetopt AUTO_CD
+if [[ -z ${HISTFILE-} ]]; then
+  if [[ -n ${XDG_STATE_HOME-} &&
+        -d "$XDG_STATE_HOME/zsh" &&
+        -w "$XDG_STATE_HOME/zsh" ]]; then
+    HISTFILE="$XDG_STATE_HOME/zsh/history"
+  elif [[ -n ${HOME-} ]]; then
+    HISTFILE="$HOME/.zsh_history"
+  fi
 fi
 
 # ---------------------------------------------------------------------------
-# Terminal bell
+# History behavior
 # ---------------------------------------------------------------------------
+#
+# HETFS enables these options unless their corresponding controls are set
+# to 0. Values other than 0 retain the HETFS default.
+#
+# Example:
+#   HETFS_ZSH_SHARE_HISTORY=0
 
-if [[ ${HETFS_ZSH_NO_BEEP-1} != 0 ]]; then
-  setopt NO_BEEP
+# Append history instead of replacing the history file.
+if [[ ${HETFS_ZSH_APPEND_HISTORY-1} != 0 ]]; then
+  setopt APPEND_HISTORY
 else
-  unsetopt NO_BEEP
+  unsetopt APPEND_HISTORY
 fi
 
-# ---------------------------------------------------------------------------
-# Numeric glob sorting
-# ---------------------------------------------------------------------------
-
-if [[ ${HETFS_ZSH_NUMERIC_GLOB_SORT-1} != 0 ]]; then
-  setopt NUMERIC_GLOB_SORT
+# Share commands between concurrent Zsh sessions.
+if [[ ${HETFS_ZSH_SHARE_HISTORY-1} != 0 ]]; then
+  setopt SHARE_HISTORY
 else
-  unsetopt NUMERIC_GLOB_SORT
+  unsetopt SHARE_HISTORY
+fi
+
+# Avoid storing consecutive duplicate commands.
+if [[ ${HETFS_ZSH_HIST_IGNORE_DUPS-1} != 0 ]]; then
+  setopt HIST_IGNORE_DUPS
+else
+  unsetopt HIST_IGNORE_DUPS
+fi
+
+# Ignore commands that begin with a space.
+if [[ ${HETFS_ZSH_HIST_IGNORE_SPACE-1} != 0 ]]; then
+  setopt HIST_IGNORE_SPACE
+else
+  unsetopt HIST_IGNORE_SPACE
+fi
+
+# Remove older duplicate entries first when history reaches its limit.
+if [[ ${HETFS_ZSH_HIST_EXPIRE_DUPS_FIRST-1} != 0 ]]; then
+  setopt HIST_EXPIRE_DUPS_FIRST
+else
+  unsetopt HIST_EXPIRE_DUPS_FIRST
+fi
+
+# Exclude duplicate entries from history search results.
+if [[ ${HETFS_ZSH_HIST_FIND_NO_DUPS-1} != 0 ]]; then
+  setopt HIST_FIND_NO_DUPS
+else
+  unsetopt HIST_FIND_NO_DUPS
+fi
+
+# Avoid saving duplicate entries to the history file.
+if [[ ${HETFS_ZSH_HIST_SAVE_NO_DUPS-1} != 0 ]]; then
+  setopt HIST_SAVE_NO_DUPS
+else
+  unsetopt HIST_SAVE_NO_DUPS
 fi
