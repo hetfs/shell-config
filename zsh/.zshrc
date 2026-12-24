@@ -20,7 +20,6 @@
 () {
   local module
   local module_file
-  local failed=0
   local config_dir="${ZDOTDIR:-$HOME}"
 
   local -a required_modules=(
@@ -38,8 +37,8 @@
     ssh-aliases.zsh
     starship.zsh
     zoxide.zsh
-    fzf.zsh
     plugins.zsh
+    fzf.zsh
   )
 
   # -------------------------------------------------------------------------
@@ -50,7 +49,8 @@
     module_file="${config_dir}/${module}"
 
     if [[ ! -r "$module_file" ]]; then
-      print -u2 -- "HETFS Zsh: required module is missing or unreadable: ${module_file}"
+      print -u2 -- \
+        "HETFS Zsh: required module is missing or unreadable: ${module_file}"
       return 1
     fi
 
@@ -64,15 +64,14 @@
   # Optional application modules and integrations
   # -------------------------------------------------------------------------
 
-  # Eza loads before general aliases so it can own listing commands.
   for module in "${optional_modules[@]}"; do
     module_file="${config_dir}/${module}"
 
+    # Missing optional modules are skipped.
     [[ -r "$module_file" ]] || continue
 
     if ! source "$module_file"; then
       print -u2 -- "HETFS Zsh: optional module failed: ${module_file}"
-      failed=1
     fi
   done
 
@@ -83,7 +82,8 @@
   module_file="${config_dir}/prompt.zsh"
 
   if [[ ! -r "$module_file" ]]; then
-    print -u2 -- "HETFS Zsh: required module is missing or unreadable: ${module_file}"
+    print -u2 -- \
+      "HETFS Zsh: required module is missing or unreadable: ${module_file}"
     return 1
   fi
 
