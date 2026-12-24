@@ -244,10 +244,107 @@ env \
     [[ -o AUTO_CD ]]
     [[ -o NO_BEEP ]]
     [[ -o NUMERIC_GLOB_SORT ]]
+
+    [[ "$HISTSIZE" == 100000 ]]
+    [[ "$SAVEHIST" == 100000 ]]
     [[ "$HISTFILE" == "$HOME/.zsh_history" ]]
+
+    [[ -o APPEND_HISTORY ]]
+    [[ -o SHARE_HISTORY ]]
+    [[ -o HIST_IGNORE_DUPS ]]
+    [[ -o HIST_IGNORE_SPACE ]]
+    [[ -o HIST_EXPIRE_DUPS_FIRST ]]
+    [[ -o HIST_FIND_NO_DUPS ]]
+    [[ -o HIST_SAVE_NO_DUPS ]]
+
     (( ${+_HETFS_ZSHRC_INITIALIZED} ))
   '
 
-pass 'Real interactive configuration initializes successfully.'
+pass 'Interactive configuration initializes shell options and history defaults.'
+
+# ---------------------------------------------------------------------------
+# Test 9: preserve explicit history configuration
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 9: preserve explicit history configuration'
+
+CUSTOM_HISTFILE="$TMP_DIR/custom-history"
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$ROOT/zsh" \
+  HISTSIZE=2500 \
+  SAVEHIST=3000 \
+  HISTFILE="$CUSTOM_HISTFILE" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+
+    [[ "$HISTSIZE" == 2500 ]]
+    [[ "$SAVEHIST" == 3000 ]]
+    [[ "$HISTFILE" == "'"$CUSTOM_HISTFILE"'" ]]
+  '
+
+pass 'Explicit history limits and HISTFILE are preserved.'
+
+# ---------------------------------------------------------------------------
+# Test 10: history and shell-option opt-outs
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 10: configuration opt-outs'
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$ROOT/zsh" \
+  HETFS_ZSH_AUTO_CD=0 \
+  HETFS_ZSH_NO_BEEP=0 \
+  HETFS_ZSH_NUMERIC_GLOB_SORT=0 \
+  HETFS_ZSH_APPEND_HISTORY=0 \
+  HETFS_ZSH_SHARE_HISTORY=0 \
+  HETFS_ZSH_HIST_IGNORE_DUPS=0 \
+  HETFS_ZSH_HIST_IGNORE_SPACE=0 \
+  HETFS_ZSH_HIST_EXPIRE_DUPS_FIRST=0 \
+  HETFS_ZSH_HIST_FIND_NO_DUPS=0 \
+  HETFS_ZSH_HIST_SAVE_NO_DUPS=0 \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+
+    [[ ! -o AUTO_CD ]]
+    [[ ! -o NO_BEEP ]]
+    [[ ! -o NUMERIC_GLOB_SORT ]]
+
+    [[ ! -o APPEND_HISTORY ]]
+    [[ ! -o SHARE_HISTORY ]]
+    [[ ! -o HIST_IGNORE_DUPS ]]
+    [[ ! -o HIST_IGNORE_SPACE ]]
+    [[ ! -o HIST_EXPIRE_DUPS_FIRST ]]
+    [[ ! -o HIST_FIND_NO_DUPS ]]
+    [[ ! -o HIST_SAVE_NO_DUPS ]]
+  '
+
+pass 'Shell-option and history opt-outs are respected.'
+
+# ---------------------------------------------------------------------------
+# Test 11: select the existing XDG history directory
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 11: XDG history-file selection'
+
+XDG_STATE_DIR="$TMP_DIR/state"
+mkdir -p "$XDG_STATE_DIR/zsh"
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$ROOT/zsh" \
+  XDG_STATE_HOME="$XDG_STATE_DIR" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+
+    [[ "$HISTFILE" == "'"$XDG_STATE_DIR"'/zsh/history" ]]
+  '
+
+pass 'An existing writable XDG state directory is preferred.'
 
 printf '\n%s\n' 'All Zsh startup tests passed.'
