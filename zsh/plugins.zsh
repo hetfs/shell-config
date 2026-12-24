@@ -2,102 +2,114 @@
 # SPDX-License-Identifier: MIT
 
 # ---------------------------------------------------------------------------
-# Plugin directory
+# Plugin update command
 # ---------------------------------------------------------------------------
 
-ZPLUGINDIR="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
+# Preserve an existing user-defined command.
+if (( ! ${+functions[zplugin-update]} &&
+      ! ${+aliases[zplugin-update]} )); then
 
-# Track successfully initialized plugins across module re-sourcing.
-typeset -gA _HETFS_ZSH_LOADED_PLUGINS
+  zplugin-update() {
+    local plugin_dir="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
+    local plugin
+    local plugin_path
+    local failed=0
 
-# ---------------------------------------------------------------------------
-# Plugin loader
-# ---------------------------------------------------------------------------
+    local -a plugins=(
+      zsh-vi-mode
+      zsh-autosuggestions
+      zsh-history-substring-search
+      fast-syntax-highlighting
+    )
 
-_hetfs_zsh_load_plugin() {
-  local repository="$1"
-  local plugin="$2"
-  local entrypoint="$3"
-  local plugin_path="${ZPLUGINDIR}/${plugin}"
-  local plugin_file="${plugin_path}/${entrypoint}"
-
-  # Do not initialize the same plugin more than once.
-  (( ${+_HETFS_ZSH_LOADED_PLUGINS[$plugin]} )) && return 0
-
-  if [[ ! -d "$plugin_path" ]]; then
-    return 0
-  fi
-
-  if [[ ! -r "$plugin_file" ]]; then
-    print -u2 -- "HETFS Zsh: plugin entrypoint is missing or unreadable: ${plugin_file}"
-    return 1
-  fi
-
-  # Mark the plugin loaded only when sourcing succeeds.
-  if source "$plugin_file"; then
-    _HETFS_ZSH_LOADED_PLUGINS[$plugin]=1
-    return 0
-  fi
-
-  print -u2 -- "HETFS Zsh: failed to initialize plugin: ${plugin}"
-  return 1
-}
-
-# ---------------------------------------------------------------------------
-# Plugin update
-# ---------------------------------------------------------------------------
-
-zplugin-update() {
-  local plugin_path
-  local failed=0
-
-  if (( ! $+commands[git] )); then
-    print -u2 -- "HETFS Zsh: Git is required to update plugins."
-    return 1
-  fi
-
-  if [[ ! -d "$ZPLUGINDIR" ]]; then
-    print -- "HETFS Zsh: plugin directory does not exist."
-    return 0
-  fi
-
-  for plugin_path in "$ZPLUGINDIR"/*(/N); do
-    print -- "Updating ${plugin_path:t}..."
-
-    if ! git -C "$plugin_path" pull --ff-only; then
-      print -u2 -- "HETFS Zsh: failed to update ${plugin_path:t}"
-      failed=1
+    if (( ! $+commands[git] )); then
+      print -u2 -- "HETFS Zsh: Git is required to update plugins."
+      return 1
     fi
-  done
 
-  return "$failed"
-}
+    if [[ ! -d "$plugin_dir" ]]; then
+      print -- "HETFS Zsh: plugin directory does not exist."
+      return 0
+    fi
+
+    for plugin in "${plugins[@]}"; do
+      plugin_path="${plugin_dir}/${plugin}"
+
+      # Missing optional plugins are not errors.
+      [[ -d "$plugin_path" ]] || continue
+
+      # Do not run Git in arbitrary directories.
+      if ! command git -C "$plugin_path" \
+        rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        print -u2 -- "HETFS Zsh: skipping non-Git plugin directory: ${plugin}"
+        failed=1
+        continue
+      fi
+
+      print -- "Updating ${plugin}..."
+
+      if ! command git -C "$plugin_path" pull --ff-only; then
+        print -u2 -- "HETFS Zsh: failed to update ${plugin}"
+        failed=1
+      fi
+    done
+
+    return "$failed"
+  }
+fi
 
 # ---------------------------------------------------------------------------
 # Plugin initialization
 # ---------------------------------------------------------------------------
 
-# Autosuggestions.
-_hetfs_zsh_load_plugin \
-  zsh-users \
-  zsh-autosuggestions \
-  zsh-autosuggestions.zsh || true
+() {
+  local plugin_dir="${ZDOTDIR:-$HOME/.config/zsh}/plugins"
+  local plugin
+  local plugin_path
+  local plugin_file
+  local entrypoint
 
-# History substring search.
-_hetfs_zsh_load_plugin \
-  zsh-users \
-  zsh-history-substring-search \
-  zsh-history-substring-search.zsh || true
+  local -A plugin_entrypoints=(
+    [zsh-vi-mode]="zsh-vi-mode.zsh"
+    [zsh-autosuggestions]="zsh-autosuggestions.zsh"
+    [zsh-history-substring-search]="zsh-history-substring-search.zsh"
+    [fast-syntax-highlighting]="fast-syntax-highlighting.plugin.zsh"
+  )
 
-# Vi mode.
-_hetfs_zsh_load_plugin \
-  jeffreytse \
-  zsh-vi-mode \
-  zsh-vi-mode.zsh || true
+  # Load plugins in a deterministic order.
+  # Syntax highlighting remains last.
+  local -a plugin_order=(
+    zsh-vi-mode
+    zsh-autosuggestions
+    zsh-history-substring-search
+    fast-syntax-highlighting
+  )
 
-# Syntax highlighting.
-# Keep this plugin last in the plugin initialization sequence.
-_hetfs_zsh_load_plugin \
-  zdharma-continuum \
-  fast-syntax-highlighting \
-  fast-syntax-highlighting.plugin.zsh || true
+  # Track successfully initialized plugins across module re-sourcing.
+  typeset -gA _HETFS_ZSH_LOADED_PLUGINS
+
+  for plugin in "${plugin_order[@]}"; do
+    plugin_path="${plugin_dir}/${plugin}"
+    entrypoint="${plugin_entrypoints[$plugin]}"
+    plugin_file="${plugin_path}/${entrypoint}"
+
+    # Missing optional plugins are skipped.
+    [[ -d "$plugin_path" ]] || continue
+
+    # Do not source the same plugin more than once.
+    (( ${+_HETFS_ZSH_LOADED_PLUGINS[$plugin]} )) && continue
+
+    if [[ ! -r "$plugin_file" ]]; then
+      print -u2 -- \
+        "HETFS Zsh: plugin entrypoint is missing or unreadable: ${plugin_file}"
+      continue
+    fi
+
+    # Record successful initialization only.
+    if source "$plugin_file"; then
+      _HETFS_ZSH_LOADED_PLUGINS[$plugin]=1
+    else
+      print -u2 -- "HETFS Zsh: failed to initialize plugin: ${plugin}"
+    fi
+  done
+}
