@@ -75,4 +75,4 @@ Released under the [MIT License](./LICENSE).
 
 *Familiar workflows. Native shells. Across platforms.*
 
-**HETFS LTD.** Code for a Brighter Future.
+## **HETFS LTD.** Code for a Brighter Future.
