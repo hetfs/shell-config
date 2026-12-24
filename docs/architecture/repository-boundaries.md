@@ -1,540 +1,261 @@
 # Repository Boundaries
 
-**Project:** HETFS Shell Config
-**Document:** Repository Boundaries
-**Status:** Proposed
-**Version:** 1.1
-**Last Updated:** 2026-12-21
+**Clear ownership. Native implementations. Independent responsibilities.**
+
+| Field | Value |
+|---|---|
+| Project | HETFS Shell Config |
+| Status | Proposed |
+| Version | 1.2 |
+| Last updated | 2026-12-24 |
+
+---
+
+## Table of Contents
+
+1. [Purpose](#1-purpose)
+2. [Boundary Principles](#2-boundary-principles)
+3. [Official Project Scope](#3-official-project-scope)
+4. [Ownership Model](#4-ownership-model)
+5. [Project Responsibilities](#5-project-responsibilities)
+6. [Out-of-Scope Responsibilities](#6-out-of-scope-responsibilities)
+7. [Repository Organization](#7-repository-organization)
+8. [Internal Component Boundaries](#8-internal-component-boundaries)
+9. [Shell Isolation and Shared Conventions](#9-shell-isolation-and-shared-conventions)
+10. [External Integration Boundaries](#10-external-integration-boundaries)
+11. [Dependency Direction](#11-dependency-direction)
+12. [Configuration Loading and Deployment](#12-configuration-loading-and-deployment)
+13. [Cross-Project Boundaries](#13-cross-project-boundaries)
+14. [Change Management](#14-change-management)
+15. [Conflict Resolution](#15-conflict-resolution)
+16. [Security and Reliability](#16-security-and-reliability)
+17. [Testing and Validation Responsibilities](#17-testing-and-validation-responsibilities)
+18. [Architectural Constraints](#18-architectural-constraints)
+19. [Decisions Requiring Explicit Approval](#19-decisions-requiring-explicit-approval)
+20. [Acceptance Criteria](#20-acceptance-criteria)
+21. [Related Documents](#21-related-documents)
 
 ---
 
 ## 1. Purpose
 
-This document defines the internal responsibility and ownership boundaries of HETFS Shell Config.
+This document defines what HETFS Shell Config owns, where its boundaries lie, and how it integrates with users, external tools, platforms, and other projects. It aims to prevent duplicated or conflicting responsibilities.
 
-Its purpose is to:
-
-- Establish the responsibilities owned by this repository.
-- Define the boundaries between shell configuration components.
-- Prevent duplicated or conflicting configuration responsibilities.
-- Separate shell configuration from external-tool management.
-- Establish clear rules for configuration loading and deployment.
-- Define which functionality belongs inside or outside the project.
-- Provide consistent boundaries for implementation, testing, and maintenance.
-
-HETFS Shell Config focuses exclusively on native configuration and shell-specific functionality for its five officially supported shells.
+It is architectural policy and does not imply that any component or deployment mechanism is implemented.
 
 ## 2. Boundary Principles
 
-All components within this repository MUST follow these principles.
-
-### 2.1 Single responsibility
-
-Every configuration component MUST have one clearly defined responsibility.
-
-Components MUST NOT accumulate unrelated functionality or introduce dependencies that are unnecessary for their purpose.
-
-### 2.2 Shell-native implementation
-
-Each supported shell MUST retain its native configuration language, conventions, startup behavior, and execution model.
-
-Shared architectural principles MUST NOT force different shells into an identical implementation.
-
-### 2.3 Explicit ownership
-
-Every configuration file, module, function, and integration MUST have an identifiable responsibility.
-
-Components MUST NOT maintain competing implementations of the same functionality.
-
-### 2.4 Explicit integration
-
-Integrations with external tools MUST be intentional and documented.
-
-The project MUST NOT assume undocumented executable paths, environment variables, configuration locations, or installation methods.
-
-### 2.5 Independent evolution
-
-Shell-specific components SHOULD remain independently understandable, maintainable, and testable.
-
-Changes to one shell MUST NOT unnecessarily affect the configuration of another shell.
-
-### 2.6 Minimal dependencies
-
-The project SHOULD rely on native shell capabilities wherever practical.
-
-External dependencies MUST be optional unless an explicit architectural decision establishes otherwise.
+| Principle | Requirement |
+|---|---|
+| Single responsibility | Each component has a defined purpose and no unrelated functionality. |
+| Native | Each shell keeps its own language, conventions, startup behavior, and execution model. |
+| Explicit ownership | Every asset has an owner. Nothing silently takes over another's files or resources. |
+| Explicit integration | Prerequisites, initialization, ownership, and failure handling are documented. No reliance on undocumented paths, variables, or install methods. |
+| Independent | Each shell can be understood, changed, and tested on its own. |
+| Minimal dependencies | Prefer native capabilities. External tools are optional unless a decision says otherwise. |
+| Safe boundaries | No undocumented side effects on other components, projects, applications, or user files. |
 
 ## 3. Official Project Scope
 
-HETFS Shell Config officially supports five shells:
+| Shell | Shell Config provides |
+|---|---|
+| [Bash](https://www.gnu.org/software/bash/) | Native configuration |
+| [Zsh](https://www.zsh.org/) | Native configuration |
+| [Fish](https://fishshell.com/) | Native configuration |
+| [PowerShell 7+](https://github.com/PowerShell/PowerShell) | Approved shell-side integration only |
+| [Nushell](https://www.nushell.sh/) | Native configuration |
 
-- Bash
-- Zsh
-- Fish
-- PowerShell 7+
-- Nushell
+PowerShell profile management belongs to [pwsh-config](https://github.com/hetfs/pwsh-config). Windows PowerShell 5.1 is out of scope.
 
-The project owns their native configuration and shell-specific functionality.
+Adding a shell requires an explicit architectural decision. Platform support is classified and validated per shell.
 
-| Shell | Configuration responsibility | Official link |
-| --- | --- | --- |
-| Bash | Native Bash configuration and functionality | [Bash](https://www.gnu.org/software/bash/) |
-| Zsh | Native Zsh configuration and functionality | [Zsh](https://www.zsh.org/) |
-| Fish | Native Fish configuration and functionality | [Fish](https://fishshell.com/) |
-| PowerShell | Native PowerShell 7+ configuration and functionality | [PowerShell](https://github.com/PowerShell/PowerShell) |
-| Nushell | Native Nushell configuration and functionality | [Nushell](https://www.nushell.sh/) |
+## 4. Ownership Model
 
-No additional shell is included without an explicit architectural decision.
+Ownership follows responsibility, not whether Shell Config reads or interacts with an asset.
 
-Platform support MUST be documented and validated independently for each shell.
+| Category | Examples | Rule |
+|---|---|---|
+| Shell Config-owned | Modules, aliases, functions, completion, prompt setup, key bindings, diagnostics, tests, docs | Maintained here |
+| User-owned | Personal aliases, overrides, unmanaged startup files, preferences | Never silently overwritten, deleted, or modified |
+| External tool-owned | fzf, Starship, Git, eza, Neovim, and terminal configuration | Integrate without taking ownership |
+| Platform-owned | OS settings, system paths, package managers, services, system startup files | Detect and adapt only |
 
-## 4. Project Responsibilities
+For any user file Shell Config loads, document its location, order, failure behavior, and ownership.
 
-### 4.1 Shell configuration
+## 5. Project Responsibilities
 
-Shell Config owns native configuration for the five supported shells.
+### 5.1 Native shell configuration
 
-Responsibilities include:
+Initialization, interactive behavior, environment and session `PATH`, aliases, functions, abbreviations, completion, prompt integration, key bindings, and command behavior, each using native mechanisms.
 
-- Shell initialization.
-- Interactive shell behavior.
-- Shell-specific environment configuration.
-- `PATH` management within shell configuration.
-- Functions and aliases.
-- Abbreviations where supported.
-- Command completion.
-- Prompt integration.
-- Key bindings.
-- Shell-specific command behavior.
+### 5.2 Detection
 
-Each implementation MUST follow the native capabilities and conventions of its target shell.
+Operating system, shell and version, execution environment, executables, paths, user configuration locations, and optional features. Native Windows, WSL, MSYS2, and Git Bash are distinguished where behavior differs. Detection never becomes provisioning.
 
-### 4.2 Platform detection
+### 5.3 Module initialization
 
-Shell Config owns platform and capability detection required by its configuration.
+Module boundaries, prerequisites, loading, capability checks, duplicate prevention, predictable startup, and isolation of optional failures.
 
-Responsibilities include:
+### 5.4 Environment
 
-- Operating system identification.
-- Shell environment identification.
-- Executable availability checks.
-- Filesystem and path compatibility.
-- User-level configuration path discovery.
-- Optional feature detection.
-- Platform-specific configuration decisions.
+Approved variables, session `PATH` entries, documented defaults, preservation of inherited values, and validation. This is not system provisioning.
 
-Detection MUST use reliable native mechanisms.
+### 5.5 External tools
 
-The project MUST NOT assume that a shell's operating system, executable locations, or available capabilities are identical across environments.
+Shell Config owns only shell-side integration of optional tools, such as `bat`, `direnv`, `eza`, `fd`, `fzf`, `ripgrep`, `starship`, `yazi`, and `zoxide`. These are examples, not dependencies.
 
-### 4.3 Module initialization
+It MAY detect them, initialize their shell integrations, define related aliases and functions, and document compatibility. It MUST NOT install, update, remove, or package them, assume an installation method, or take over their native configuration without an explicit decision. A missing tool never blocks startup.
 
-Shell Config owns the organization and loading behavior of its configuration modules.
+### 5.6 Validation
 
-Responsibilities include:
-
-- Defining module boundaries.
-- Establishing module prerequisites.
-- Loading applicable configuration.
-- Checking optional capabilities.
-- Handling unavailable integrations.
-- Preventing duplicate initialization.
-- Maintaining predictable startup behavior.
-
-Each shell MUST use an initialization mechanism appropriate to its native startup model.
-
-### 4.4 External-tool integration
-
-Shell Config owns shell-side integration with optional external command-line tools.
-
-Examples include:
-
-- `bat`
-- `direnv`
-- `eza`
-- `fd`
-- `fzf`
-- `ripgrep`
-- `starship`
-- `yazi`
-- `zoxide`
-
-These tools are examples of possible integrations, not mandatory dependencies.
-
-**Shell Config MAY:**
-
-- Detect available executables.
-- Initialize supported shell integrations.
-- Define shell-level aliases or functions that use available tools.
-- Configure shell behavior around optional integrations.
-- Document compatibility and prerequisites.
-
-**Shell Config MUST NOT:**
-
-- Install external tools.
-- Update external tools.
-- Manage external tool package lifecycles.
-- Assume a specific installation method.
-- Modify external application configuration without an explicitly established responsibility.
-
-An unavailable optional tool MUST NOT prevent normal shell startup.
-
-### 4.5 Validation and testing
-
-Shell Config owns validation of its configuration and implementation.
-
-Responsibilities include:
-
-- Shell syntax validation.
-- Configuration contract validation.
-- Module loading tests.
-- Platform compatibility checks.
-- Optional integration tests.
-- Startup regression tests.
-- Deployment safety tests where deployment functionality exists.
-- Documentation validation.
-
-Each supported shell MUST have appropriate validation coverage.
-
-## 5. Configuration Ownership Categories
-
-Every configuration asset introduced into this repository MUST have an identifiable owner and purpose.
-
-### 5.1 Shell-owned configuration
-
-Native configuration files and modules belong to the implementation for their respective shells.
-
-Examples include:
-
-- Bash initialization and interactive configuration.
-- Zsh initialization and interactive configuration.
-- Fish configuration and functions.
-- PowerShell 7+ shell configuration.
-- Nushell configuration and environment definitions.
-
-A shell-specific component MUST NOT introduce syntax or runtime assumptions that belong exclusively to another shell.
-
-### 5.2 Shared project conventions
-
-Shared conventions define consistent architectural expectations across the five shells.
-
-Examples include:
-
-- Naming conventions.
-- Documentation structure.
-- Module responsibilities.
-- Error-handling expectations.
-- Compatibility declarations.
-- Validation requirements.
-
-Shared conventions MUST NOT require identical source code or loading mechanisms across shells.
-
-### 5.3 External-tool integration
-
-External tools retain their native installation, runtime, and configuration behavior.
-
-Shell Config owns only the shell-side integration explicitly implemented within this repository.
-
-The presence of an external executable does not transfer ownership of its native configuration to Shell Config.
-
-### 5.4 User configuration
-
-Configuration deployment MUST respect the distinction between project-managed implementation and existing user configuration.
-
-Where deployment functionality is implemented, the project MUST document:
-
-- Which files it manages.
-- Which files remain user-owned.
-- How existing configuration is handled.
-- How conflicts are detected.
-- How changes are applied safely.
-- How configuration can be validated.
-
-The project MUST NOT silently overwrite unrelated user configuration.
+Syntax, contracts, module loading, startup regressions, environment, platforms, integrations, deployment safety where it exists, and documentation. Every supported shell needs appropriate coverage.
 
 ## 6. Out-of-Scope Responsibilities
 
-The following responsibilities are explicitly outside HETFS Shell Config.
+| Area | Not owned by Shell Config |
+|---|---|
+| Operating system | Installation, upgrades, provisioning, packages, services, system-wide environment |
+| Tool lifecycle | Installing, updating, removing, versioning, or repairing tools and repositories |
+| Application configuration | Editors, terminals, themes, application plugins, settings, and data |
+| General provisioning | Development environment setup beyond the shell session |
+| User dotfiles | General deployment or synchronization |
 
-### 6.1 Operating system management
+Shell commands MAY interact with applications without owning their configuration. Where another project owns user-level deployment, integrate through an explicit contract instead of duplicating it.
 
-Shell Config does not own:
+## 7. Repository Organization
 
-- Operating system installation.
-- Operating system upgrades.
-- System provisioning.
-- System package management.
-- System service management.
-- System-level dependency installation.
+### 7.1 Shell directories
 
-Shell Config may detect operating system capabilities required by its configuration.
+Each shell has an identifiable boundary, preferably a top-level directory: `bash/`, `zsh/`, `fish/`, `powershell/`, `nushell/`. Tests SHOULD mirror this. No implementation may depend on another shell's source files.
 
-### 6.2 External-tool lifecycle management
+### 7.2 Shared resources
 
-Shell Config does not own:
+Documentation, contract tests, CI, development tooling, metadata, and contribution guidelines MAY be shared. They define conventions and validation, not cross-shell runtime dependencies.
 
-- Installing external command-line tools.
-- Updating external command-line tools.
-- Removing external command-line tools.
-- Managing package repositories.
-- Managing external application versions.
+### 7.3 Structural changes
 
-Its responsibility ends at the shell integration boundary.
+Layout changes MUST keep ownership clear. Review any shared implementation layer for runtime dependencies, duplicated state, hidden synchronization, needless abstraction, and loss of native behavior. A shared directory does not imply shared runtime behavior.
 
-### 6.3 Application configuration
-
-Shell Config does not own native configuration for unrelated applications.
-
-Examples include:
-
-- Editor configuration.
-- Terminal emulator configuration.
-- Application themes.
-- Application-specific plugin management.
-- Application-specific runtime settings.
-
-Shell Config may provide shell commands or integrations that interact with these applications without managing their internal configuration.
-
-### 6.4 General-purpose environment provisioning
-
-Shell Config does not provide a general-purpose operating system or development environment provisioning system.
-
-Its environment management responsibilities are limited to shell-specific initialization and runtime behavior.
-
-## 7. Internal Component Boundaries
-
-The following responsibilities establish the internal architectural separation.
+## 8. Internal Component Boundaries
 
 | Component | Owns | Does not own |
-| --- | --- | --- |
-| Shell configuration | Native shell behavior and configuration | Other shells' internal implementations |
-| Platform detection | OS, shell, and capability identification | System provisioning |
-| Module initialization | Configuration loading and prerequisites | External software installation |
-| External-tool integration | Shell-side integration | External-tool lifecycle and native configuration |
-| Validation | Configuration and integration verification | Unrelated application testing |
+|---|---|---|
+| Shell configuration | Native behavior | Other shells' internals |
+| Environment management | Session environment | System provisioning |
+| Platform detection | OS, shell, capabilities | OS provisioning |
+| Module initialization | Loading and prerequisites | Software installation |
+| Optional integrations | Shell-side setup | Installation and native configuration |
+| Functions and aliases | Project commands | User definitions |
+| Prompt integration | Shell-side setup | Prompt application configuration |
+| Validation | This repository's behavior | Unrelated applications |
+| Documentation | Repository contracts | Unapproved external policy |
 
-Components MUST communicate through documented internal interfaces.
+Components communicate through documented interfaces and keep implementation details private.
 
-Implementation details SHOULD remain isolated within their respective modules.
+## 9. Shell Isolation and Shared Conventions
 
-## 8. Shell Isolation and Shared Behavior
+### 9.1 Isolation
 
-### 8.1 Shell isolation
+Shell code MUST NOT be loaded by an incompatible shell, or assume another shell's syntax, functions, variables, or startup files.
 
-Each shell MUST have a clearly identifiable configuration boundary.
+### 9.2 Conventions
 
-Shell-specific code MUST NOT be loaded by an incompatible shell.
+Conventions for naming, documentation, modules, errors, compatibility, validation, and ownership are shared. Source code and loaders need not be.
 
-Configuration MUST NOT assume that another shell's syntax, functions, environment variables, or startup files are available.
+### 9.3 Equivalent functionality
 
-### 8.2 Shared behavior
+Equivalent features respect native behavior, such as Fish's completion model, Nushell's structured data, and PowerShell's object pipeline. Do not force them into one abstraction.
 
-Equivalent functionality may be provided across multiple shells.
+### 9.4 Unavailable features
 
-However, equivalent behavior does not require identical implementation.
+A feature missing from one shell MUST NOT make its configuration fail. Document unsupported behavior.
 
-For example:
+## 10. External Integration Boundaries
 
-- Bash and Zsh may implement completion using different mechanisms.
-- Fish has its own function and completion model.
-- Nushell uses structured data and native pipeline semantics.
-- PowerShell uses its own object pipeline and profile mechanisms.
+- **Executables:** check availability, avoid hardcoded paths and package-manager assumptions, and document compatibility.
+- **Environment:** respect interactive, login, and platform differences, and change no unrelated or persistent state.
+- **Applications:** commands and hooks stay at the shell boundary, without managing application configuration.
+- **Failure:** a missing or failing integration never blocks unrelated configuration or becomes a core prerequisite.
 
-The implementation MUST preserve these differences.
+## 11. Dependency Direction
 
-### 8.3 Optional functionality
+1. No module requires another shell's runtime.
+2. Shared documentation does not depend on implementation details.
+3. External integrations are optional unless explicitly declared otherwise.
+4. Platform detection does not require external applications.
+5. Module initialization installs and updates nothing.
+6. Components SHOULD be testable independently.
+7. Modules avoid circular dependencies.
+8. Core behavior does not require application-owned or user-owned configuration unless documented.
 
-Shared functionality MUST account for differences in shell capabilities.
+## 12. Configuration Loading and Deployment
 
-A feature that is unavailable in one shell MUST NOT cause that shell's configuration to fail.
+### 12.1 Loading
 
-Unsupported behavior MUST be documented rather than silently emulated through incompatible assumptions.
+Each shell uses native startup mechanisms. Document entry points, required and optional modules, order, execution contexts, failure behavior, and user overrides. A module MUST NOT load another only to reuse its side effects.
 
-## 9. Integration Boundaries
+### 12.2 User configuration
 
-### 9.1 Shell and external executable integration
+For a supported local file, document its location, load time, whether it is optional, error handling, and interaction with project definitions. Startup MUST NOT create or modify user files.
 
-External executable integration MUST follow explicit capability checks.
+### 12.3 Deployment
 
-The integration MUST:
+Deployment, if implemented, is separate from startup and manages only declared Shell Config-owned assets. It MUST document managed assets, destinations, conflict handling, and recovery, and MUST NOT silently overwrite existing files. See the [Configuration Contract](./configuration-contract.md).
 
-- Verify executable availability.
-- Avoid hardcoded installation paths.
-- Avoid assuming a particular package manager.
-- Handle missing optional tools safely.
-- Preserve native shell behavior.
-- Document shell and platform compatibility.
+## 13. Cross-Project Boundaries
 
-### 9.2 Shell and environment integration
+Related projects such as pwsh-config, nvim-config, and wezterm-config own their own configuration. Shell Config MUST NOT duplicate it or depend on it for core startup. Any integration needs a documented, agreed contract.
 
-Environment initialization MUST remain specific to the active shell and execution context.
+## 14. Change Management
 
-The implementation MUST distinguish between:
+Changes to ownership, scope, dependencies, or startup behavior MUST be documented and reviewed before implementation, with migration steps for breaking changes.
 
-- Interactive and non-interactive shells.
-- Login and non-login shells where applicable.
-- User and system environments.
-- Platform-specific paths.
-- Required and optional environment variables.
+## 15. Conflict Resolution
 
-Configuration MUST NOT unnecessarily modify the environment of unrelated processes or execution contexts.
+When ownership is unclear, leave the asset unchanged until a decision is recorded. User-owned files are never overwritten to resolve a conflict. Command conflicts follow `HETFS_CONFIG_PRECEDENCE`.
 
-### 9.3 Shell and application integration
+## 16. Security and Reliability
 
-Shell Config MAY provide commands, aliases, functions, or initialization hooks that interact with external applications.
+Components respect the [Security Policy](../../SECURITY.md). Startup requires no privileges or network, evaluates no untrusted input, and isolates optional failures.
 
-Such integration MUST remain at the shell boundary.
+## 17. Testing and Validation Responsibilities
 
-It MUST NOT introduce application-specific configuration management into general shell modules.
+Each shell is validated in its native runtime. Boundary tests SHOULD confirm that user files are unchanged, missing tools are tolerated, and no shell loads another's code. Compatibility claims require recorded evidence.
 
-## 10. Dependency Direction
+## 18. Architectural Constraints
 
-Dependencies within Shell Config MUST remain explicit and minimal.
+1. Implementations stay native and independent.
+2. Every asset has an owner.
+3. User files are never silently changed.
+4. Startup installs and downloads nothing.
+5. External tools stay optional.
+6. Deployment stays separate from startup.
 
-The following rules apply:
+## 19. Decisions Requiring Explicit Approval
 
-1. A shell-specific module MUST NOT require another shell's runtime.
-2. Shared configuration conventions MUST NOT depend on shell-specific implementation details.
-3. External-tool integrations MUST remain optional unless explicitly declared otherwise.
-4. Platform detection MUST NOT depend on an external application being installed.
-5. Module initialization MUST NOT perform software installation or updates.
-6. Validation MUST be capable of checking components independently where practical.
-7. No module may introduce unnecessary circular dependencies.
+- Adding or removing a supported shell.
+- Changing ownership boundaries.
+- Adding a mandatory dependency.
+- Introducing a shared runtime or generator layer.
+- Introducing deployment.
+- Defining a cross-repository contract.
 
-Integration SHOULD use documented interfaces rather than hidden state or implicit assumptions.
+## 20. Acceptance Criteria
 
-## 11. Change Management
+- [ ] Ownership categories and project scope are agreed.
+- [ ] The PowerShell boundary with pwsh-config is settled.
+- [ ] Shell isolation and dependency rules are testable.
+- [ ] Loading and user override behavior are documented.
+- [ ] Related documents agree with this one.
 
-Changes MUST respect the ownership boundaries defined in this document.
+## 21. Related Documents
 
-### 11.1 Single-component changes
-
-Changes limited to one component SHOULD be implemented and validated independently.
-
-### 11.2 Cross-shell changes
-
-Changes affecting multiple shells MUST identify all affected implementations.
-
-The change MUST:
-
-1. Identify the affected shells.
-2. Establish whether shared behavior is required.
-3. Preserve native implementation differences.
-4. Update relevant configuration contracts.
-5. Validate each affected shell.
-6. Document compatibility implications.
-
-### 11.3 Breaking changes
-
-Changes to documented configuration behavior MUST be treated as potentially breaking changes.
-
-The project MUST document:
-
-- The affected configuration.
-- The reason for the change.
-- Compatibility implications.
-- Migration requirements.
-- Validation requirements.
-
-Unrelated configuration MUST NOT be changed without a documented reason.
-
-## 12. Conflict Resolution
-
-When two components appear to own the same responsibility, the conflict MUST be resolved before implementation proceeds.
-
-Use the following order:
-
-1. Identify the actual responsibility.
-2. Consult the ownership definitions in this document.
-3. Identify the authoritative component.
-4. Separate shared conventions from shell-specific implementation.
-5. Define the expected interface.
-6. Update affected architecture documentation.
-7. Remove or consolidate duplicate functionality through an explicit change.
-
-Do not resolve ownership conflicts by introducing hidden dependencies or duplicated configuration.
-
-## 13. Testing and Validation Responsibilities
-
-The project MUST validate each supported shell independently.
-
-| Shell | Validation responsibility |
-| --- | --- |
-| Bash | Syntax, initialization, module loading, and supported integrations |
-| Zsh | Syntax, initialization, module loading, and supported integrations |
-| Fish | Syntax, configuration loading, functions, and supported integrations |
-| PowerShell | PowerShell 7+ parsing, initialization, module loading, and supported integrations |
-| Nushell | Syntax, configuration loading, environment behavior, and supported integrations |
-
-Shared validation SHOULD cover:
-
-- Platform detection.
-- Configuration contracts.
-- Module isolation.
-- Optional dependency handling.
-- Startup performance.
-- Regression behavior.
-- Deployment safety where applicable.
-
-A successful test for one shell MUST NOT be treated as evidence of compatibility with another shell.
-
-## 14. Security and Reliability
-
-All components MUST preserve the following requirements:
-
-- Do not execute untrusted remote scripts automatically.
-- Do not install or update software during normal shell startup.
-- Do not assume administrative privileges.
-- Do not expose secrets through configuration files or diagnostics.
-- Validate external executable availability before integration.
-- Handle user-controlled environment variables safely.
-- Avoid destructive filesystem operations during initialization.
-- Do not silently suppress failures that affect required functionality.
-- Keep optional integrations from becoming mandatory startup dependencies.
-
-Each component remains responsible for the security and reliability of its implementation.
-
-## 15. Decisions That Require Explicit Approval
-
-The following decisions require documentation before implementation:
-
-- Adding another supported shell.
-- Making an external tool a mandatory dependency.
-- Introducing shared configuration mechanisms that affect multiple shells.
-- Changing configuration deployment ownership.
-- Introducing system-level configuration responsibilities.
-- Adding application-specific configuration management.
-- Changing documented startup or initialization behavior.
-
-These decisions MUST NOT be introduced through undocumented implementation assumptions.
-
-## 16. Acceptance Criteria
-
-This document is considered accepted as an architectural policy when:
-
-- The five official shells are explicitly defined.
-- Shell Config's primary responsibilities are documented.
-- In-scope and out-of-scope responsibilities are distinguishable.
-- Internal component ownership is established.
-- Shell-specific implementations remain isolated.
-- Shared conventions preserve native shell behavior.
-- External-tool integration remains separate from installation and lifecycle management.
-- Configuration ownership and deployment safety are documented.
-- Cross-shell changes have explicit validation requirements.
-- Security and reliability boundaries are established.
-
-## 17. Related Architecture Documents
-
-- [Architecture Overview](./overview.md)
-- [Architecture](./architecture.md)
-- [Shell and Platform Support](./shell-and-platform-support.md)
 - [Configuration Contract](./configuration-contract.md)
-- [Module Design](./module-design.md)
+- [Environment Management](./environment-management.md)
+- [Startup Lifecycle](./startup-lifecycle.md)
+- [Shell and Platform Support](./shell-support.md)
+- [Contributing](../../CONTRIBUTING.md)
 
 ---
 
-<div align="center">
-
-HETFS LTD. — Code for a Brighter Future
-
-</div>
+**HETFS LTD.** Code for a Brighter Future.
