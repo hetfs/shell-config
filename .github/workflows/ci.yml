@@ -1,37 +1,201 @@
+
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+
   pull_request:
+
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Shell validation
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
     steps:
-      - uses: actions/checkout@v7
+      # ---------------------------------------------------------------
+      # Checkout
+      # ---------------------------------------------------------------
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      # ---------------------------------------------------------------
+      # Dependencies
+      # ---------------------------------------------------------------
+
       - name: Install tools
         run: |
+          set -euo pipefail
+
           sudo apt-get update
-          sudo apt-get install -y zsh shellcheck
+          sudo apt-get install --yes \
+            bash \
+            zsh \
+            shellcheck
 
-      - name: Syntax
+      # ---------------------------------------------------------------
+      # Environment
+      # ---------------------------------------------------------------
+
+      - name: Display tool versions
         run: |
-          for f in bash/.bashrc bash/modules/*.bash; do bash -n "$f"; done
-          for f in zsh/.zshenv zsh/.zshrc zsh/*.zsh; do zsh -n "$f"; done
+          set -euo pipefail
 
-      - name: ShellCheck
-        run: shellcheck --shell=bash --severity=warning bash/.bashrc bash/modules/*.bash
+          bash --version
+          zsh --version
+          shellcheck --version
 
-      - name: Tests
+      # ---------------------------------------------------------------
+      # Bash syntax
+      # ---------------------------------------------------------------
+
+      - name: Validate Bash syntax
+        shell: bash
         run: |
-          for t in tests/bash/test-*.sh tests/zsh/test-*.sh; do
-            echo "== $t"
-            bash "$t"
+          set -euo pipefail
+
+          shopt -s nullglob
+
+          files=(
+            bash/.bashrc
+            bash/modules/*.bash
+          )
+
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No Bash configuration files found."
+            exit 1
+          fi
+
+          for file in "${files[@]}"; do
+            echo "Checking: $file"
+            bash -n "$file"
           done
+
+      # ---------------------------------------------------------------
+      # Zsh syntax
+      # ---------------------------------------------------------------
+
+      - name: Validate Zsh syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+
+          files=(
+            zsh/.zshenv
+            zsh/.zshrc
+            zsh/*.zsh
+          )
+
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No Zsh configuration files found."
+            exit 1
+          fi
+
+          for file in "${files[@]}"; do
+            echo "Checking: $file"
+            zsh -n "$file"
+          done
+
+      # ---------------------------------------------------------------
+      # Static analysis
+      # ---------------------------------------------------------------
+
+      - name: Run ShellCheck
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+
+          files=(
+            bash/.bashrc
+            bash/modules/*.bash
+          )
+
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No Bash files available for ShellCheck."
+            exit 1
+          fi
+
+          shellcheck \
+            --shell=bash \
+            --severity=warning \
+            "${files[@]}"
+
+      # ---------------------------------------------------------------
+      # Bash tests
+      # ---------------------------------------------------------------
+
+      - name: Run Bash tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+
+          tests=(tests/bash/test-*.sh)
+
+          if (( ${#tests[@]} == 0 )); then
+            echo "::error::No Bash tests found."
+            exit 1
+          fi
+
+          for test_file in "${tests[@]}"; do
+            echo ""
+            echo "Running: $test_file"
+            bash "$test_file"
+          done
+
+      # ---------------------------------------------------------------
+      # Zsh tests
+      # ---------------------------------------------------------------
+
+      - name: Run Zsh tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          shopt -s nullglob
+
+          tests=(tests/zsh/test-*.sh)
+
+          if (( ${#tests[@]} == 0 )); then
+            echo "::error::No Zsh tests found."
+            exit 1
+          fi
+
+          for test_file in "${tests[@]}"; do
+            echo ""
+            echo "Running: $test_file"
+            zsh "$test_file"
+          done
+
+      # ---------------------------------------------------------------
+      # Completion
+      # ---------------------------------------------------------------
+
+      - name: CI summary
+        if: success()
+        run: |
+          echo "All CI checks passed."
+          echo "Bash syntax: passed"
+          echo "Zsh syntax: passed"
+          echo "ShellCheck: passed"
+          echo "Bash tests: passed"
+          echo "Zsh tests: passed"
