@@ -91,5 +91,7 @@ __hetfs_bash_define_alias() {
 
   __hetfs_bash_can_define "$name" || return 0
 
+  # Variables must expand now to construct the dynamic alias.
+  # shellcheck disable=SC2139
   alias "$name=$definition"
 }
