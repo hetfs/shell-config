@@ -1,3 +1,4 @@
+
 # shellcheck shell=bash
 # =============================================================================
 # starship.bash
@@ -33,19 +34,33 @@ if [[ -n ${__HETFS_BASH_STARSHIP_INITIALIZED-} ]]; then
   return 0
 fi
 
+# Do not initialize Starship if another integration already owns the prompt.
+[[ ${HETFS_BASH_PROMPT_ENGINE-} == starship ]] && return 0
+
 # --- Starship availability ---------------------------------------------------
 
 command -v starship >/dev/null 2>&1 || return 0
 
 # --- Bash integration --------------------------------------------------------
 
-if __hetfs_starship_init="$(command starship init bash 2>/dev/null)" &&
-   [[ -n $__hetfs_starship_init ]] &&
-   eval "$__hetfs_starship_init"; then
-  HETFS_BASH_PROMPT_ENGINE=starship
-  __HETFS_BASH_STARSHIP_INITIALIZED=1
-fi
+__hetfs_bash_initialize_starship() {
+  local starship_init
 
-# --- Cleanup -----------------------------------------------------------------
+  if starship_init="$(command starship init bash 2>/dev/null)" &&
+     [[ -n $starship_init ]] &&
+     eval "$starship_init"; then
+    HETFS_BASH_PROMPT_ENGINE=starship
+    __HETFS_BASH_STARSHIP_INITIALIZED=1
+    return 0
+  fi
 
-unset __hetfs_starship_init
+  return 1
+}
+
+__hetfs_bash_initialize_starship
+__hetfs_bash_starship_status=$?
+
+unset -f __hetfs_bash_initialize_starship
+unset __hetfs_bash_starship_status
+
+return 0
