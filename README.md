@@ -1,71 +1,111 @@
 # HETFS Shell Config
 
-**Native, modular shell configuration across platforms.**
+Native, modular shell configuration across platforms.
 
-![Status](https://img.shields.io/badge/status-active%20development-yellow)
-![Shells](https://img.shields.io/badge/shells-Bash%20%7C%20Zsh%20in%20progress-blue)
-![Organization](https://img.shields.io/badge/organization-HETFS%20LTD.-black)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Status](https://img.shields.io/badge/status-active%20development-blue.svg)](#development-status)
+[![Shells](https://img.shields.io/badge/shells-5-informational.svg)](#shell-support)
 
 ## Overview
 
-HETFS Shell Config provides maintainable, modular configurations for command-line shells. Each implementation uses the shell's native language and startup conventions, while following consistent standards for configuration, organization, and validation.
+HETFS Shell Config provides maintainable, modular configurations for command-line shells. Each implementation uses its shell's native language, configuration mechanisms, and startup conventions while following consistent standards for organization, ownership, and validation.
 
-> **Development status:** Active development; no release has been published yet.
+The project covers five shells:
 
-## Supported Shells
+- **Bash**
+- **Zsh**
+- **Fish**
+- **PowerShell 7+**
+- **Nushell**
 
-| Shell | Minimum version | Status |
-|---|---|---|
-| Bash | 4.4 | In progress |
-| Zsh | Not yet defined | In progress |
-| Fish | Not yet defined | Planned |
-| PowerShell | 7.0 | Planned |
-| Nushell | Not yet defined | Planned |
+**Development status:** Active development. Bash and Zsh are in progress. The remaining shell implementations are planned. No release has been published.
 
-Linux, macOS, and Windows are target platforms, not compatibility guarantees. Support is validated for each shell on each platform.
+## Shell Support
 
-> macOS includes Bash 3.2; install Bash 4.4 or newer to use the supported configuration.
+| Shell      | Minimum version  | Status      |
+|------------|------------------|-------------|
+| Bash       | 4.4+             | In progress |
+| Zsh        | To be established| In progress |
+| Fish       | To be established| Planned     |
+| PowerShell | 7.0+             | Planned     |
+| Nushell    | To be established| Planned     |
 
-For platform requirements and compatibility details, see [Shell and Platform Support](./docs/architecture/shell-support.md).
+Linux, macOS, and Windows are target platforms, not compatibility guarantees. Support must be validated for each relevant shell and execution environment.
+
+Relevant environments include:
+
+- Native Linux and macOS
+- Native Windows
+- Windows Subsystem for Linux (WSL)
+- MSYS2
+- Git Bash
+
+> **Note:** macOS ships with Bash 3.2 by default. Install Bash 4.4 or newer to use the supported Bash configuration.
 
 ## Getting Started
 
-Each shell guide covers prerequisites, installation, configuration, integrations, and validation:
+The shell-specific guides cover prerequisites, installation, configuration, integrations, and validation.
 
-- [Bash](./bash/README.md)
-- [Zsh](./zsh/README.md)
+- [Bash Configuration](./bash/)
+- [Zsh Configuration](./zsh/)
+
+Fish, PowerShell 7+, and Nushell guides will be added as their implementations progress.
 
 ## Design Principles
 
-- **Native:** Use each shell's conventions and capabilities rather than introducing a common abstraction.
-- **Modular:** Keep modules focused on a clear responsibility.
-- **Portable:** Make platform differences explicit and manageable.
-- **Optional integrations:** Avoid requiring external tools.
-- **Safe startup:** Keep provisioning separate from interactive shell startup.
-- **User ownership:** Preserve configuration managed by the user.
-- **Validated:** Verify behavior before documenting platform or shell compatibility.
+- **Native:** Use each shell's language, capabilities, and startup conventions.
+- **Modular:** Keep configuration components focused on clear responsibilities.
+- **Portable:** Handle platform and runtime differences explicitly.
+- **Optional integrations:** Do not require external applications for core configuration.
+- **Safe startup:** Keep provisioning and deployment separate from shell initialization.
+- **Explicit ownership:** Preserve user-owned configuration by default.
+- **Independent implementations:** Avoid shared runtime abstractions and cross-shell synchronization.
+- **Validated compatibility:** Document support only when backed by relevant validation evidence.
+
+## Configuration Ownership
+
+HETFS Shell Config manages shell-side configuration. External applications retain ownership of their installation, updates, native configuration, themes, and plugins.
+
+PowerShell profile lifecycle and profile configuration management belong to the separate [HETFS PowerShell Profile](https://github.com/hetfs/powershell-profile) project.
+
+User-level dotfiles and chezmoi management belong to [HETFS Archdotfiles](https://github.com/hetfs/archdotfiles).
 
 ## Documentation
 
+### Architecture
+
 - [Architecture Overview](./docs/architecture/overview.md)
+- [System Architecture](./docs/architecture/architecture.md)
 - [Configuration Contract](./docs/architecture/configuration-contract.md)
 - [Repository Boundaries](./docs/architecture/repository-boundaries.md)
 - [Module Design](./docs/architecture/module-design.md)
 - [Startup Lifecycle](./docs/architecture/startup-lifecycle.md)
+- [Environment Management](./docs/architecture/environment-management.md)
+- [External Tool Integration](./docs/architecture/external-tool-integration.md)
+
+### Development
+
 - [Feature Parity](./docs/PARITY.md)
+- [Contributing Guide](./CONTRIBUTING.md)
 - [Changelog](./CHANGELOG.md)
 
 ## Contributing and Security
 
-Before submitting a change, review the [Contributing Guide](./CONTRIBUTING.md). To report a vulnerability privately, follow the [Security Policy](./SECURITY.md).
+Before submitting changes, review the [Contributing Guide](./CONTRIBUTING.md).
+
+To report a vulnerability privately, follow the [Security Policy](./SECURITY.md).
 
 ## Related Projects
 
-| Project | Purpose |
-|---|---|
-| [pwsh-config](https://github.com/hetfs/pwsh-config) | PowerShell configuration |
-| [nvim-config](https://github.com/hetfs/nvim-config) | Neovim configuration |
-| [wezterm-config](https://github.com/hetfs/wezterm-config) | WezTerm configuration |
+| Project                                                                 | Responsibility                                                      |
+|-------------------------------------------------------------------------|---------------------------------------------------------------------|
+| [HETFS PowerShell Profile](https://github.com/hetfs/powershell-profile) | PowerShell 7+ profile lifecycle and configuration management        |
+| [HETFS Neovim Config](https://github.com/hetfs/nvim-config)             | Neovim configuration                                                |
+| [HETFS WezTerm Config](https://github.com/hetfs/wezterm-config)         | WezTerm configuration                                               |
+| [HETFS Arch-Hyprland](https://github.com/hetfs/Arch-hyprland)           | Arch Linux installation and Hyprland system setup                   |
+| [HETFS Archdotfiles](https://github.com/hetfs/archdotfiles)             | User-level dotfiles and chezmoi management                          |
+
+These projects maintain separate ownership boundaries. Shell Config integrates with them only where explicitly required.
 
 ## License
 
@@ -73,6 +113,6 @@ Released under the [MIT License](./LICENSE).
 
 ---
 
-*Familiar workflows. Native shells. Across platforms.*
+<div align="center">Familiar workflows. Native shells. Across platforms.
 
-## **HETFS LTD.** Code for a Brighter Future.
+## HETFS LTD. Code for a Brighter Future.</div>
