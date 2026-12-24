@@ -101,7 +101,7 @@ env \
     [[ "$XDG_DATA_HOME" == "'"$TMP_DIR"'/custom-data" ]]
     [[ "$XDG_STATE_HOME" == "'"$TMP_DIR"'/custom-state" ]]
     [[ "$ZDOTDIR" == "'"$TMP_DIR"'/custom-zsh" ]]
-    [[ "$PATH" == "/usr/bin:/bin" ]]
+    [[ "$PATH" == "$HOME/.local/bin:/usr/bin:/bin" ]]
   '
 
 pass 'Explicit XDG values and ZDOTDIR are preserved.'
