@@ -35,7 +35,7 @@
   # -------------------------------------------------------------------------
 
   # Preserve existing aliases and functions in user mode.
-  # Remove conflicting aliases and functions in hetfs mode.
+  # Replace conflicting aliases and functions in hetfs mode.
   # External executables do not participate in ownership decisions.
 
   _hetfs_zoxide_can_define() {
@@ -63,25 +63,48 @@
   local native_status=0
   local zoxide_init
 
-  # Zoxide defines both z and zi. Initialize both only when neither name
-  # conflicts with an existing user definition.
-  if ! _hetfs_zoxide_can_define z ||
-     ! _hetfs_zoxide_can_define zi; then
-    # Existing user definitions intentionally take precedence.
+  # In user mode, preserve both commands if either one is already defined.
+  if [[ "$precedence" == user ]] &&
+     (( $+aliases[z] || $+functions[z] ||
+        $+aliases[zi] || $+functions[zi] )); then
     native_status=2
-  elif ! zoxide_init="$(command zoxide init zsh 2>/dev/null)" ||
+  else
+    # Generate and validate initialization before replacing user definitions.
+    if ! zoxide_init="$(command zoxide init zsh 2>/dev/null)" ||
        [[ -z "$zoxide_init" ]]; then
-    print -u2 -- \
-      'HETFS Zsh: unable to generate Zoxide initialization.'
-    native_status=1
-  elif ! print -r -- "$zoxide_init" | command zsh -n; then
-    print -u2 -- \
-      'HETFS Zsh: generated Zoxide initialization is invalid.'
-    native_status=1
-  elif ! eval "$zoxide_init"; then
-    print -u2 -- \
-      'HETFS Zsh: Zoxide initialization failed.'
-    native_status=1
+      print -u2 -- \
+        'HETFS Zsh: unable to generate Zoxide initialization.'
+      native_status=1
+    elif ! print -r -- "$zoxide_init" | command zsh -n; then
+      print -u2 -- \
+        'HETFS Zsh: generated Zoxide initialization is invalid.'
+      native_status=1
+    else
+      # Replace existing public commands only after validation succeeds.
+      if [[ "$precedence" == hetfs ]]; then
+        if (( $+aliases[z] )); then
+          unalias z || return 1
+        fi
+
+        if (( $+functions[z] )); then
+          unfunction z || return 1
+        fi
+
+        if (( $+aliases[zi] )); then
+          unalias zi || return 1
+        fi
+
+        if (( $+functions[zi] )); then
+          unfunction zi || return 1
+        fi
+      fi
+
+      if ! eval "$zoxide_init"; then
+        print -u2 -- \
+          'HETFS Zsh: Zoxide initialization failed.'
+        native_status=1
+      fi
+    fi
   fi
 
   # -------------------------------------------------------------------------
