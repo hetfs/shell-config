@@ -520,6 +520,8 @@ fi
 # --- Configuration helpers --------------------------------------------------
 
 if __hetfs_bash_can_define sshhosts; then
+  # Public helper accepts an optional SSH configuration path.
+  # shellcheck disable=SC2120
   sshhosts() {
     local config_file="${1:-${HOME}/.ssh/config}"
 
