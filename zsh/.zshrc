@@ -10,75 +10,90 @@
 # Set HETFS_ZSH_DISABLE=1 to skip this configuration.
 [[ -n ${HETFS_ZSH_DISABLE-} ]] && return 0
 
+# Avoid reinitializing a successfully loaded configuration.
+(( ${+_HETFS_ZSHRC_INITIALIZED} )) && return 0
+
 # ---------------------------------------------------------------------------
-# Module loaders
+# Module initialization
 # ---------------------------------------------------------------------------
 
-_hetfs_zsh_load_module() {
-  local module="$1"
-  local module_file="${ZDOTDIR:-$HOME}/$module"
+() {
+  local module
+  local module_file
+  local failed=0
+  local config_dir="${ZDOTDIR:-$HOME}"
+
+  local -a required_modules=(
+    editor.zsh
+    options.zsh
+    history.zsh
+    completion.zsh
+  )
+
+  local -a optional_modules=(
+    eza-aliases.zsh
+    aliases.zsh
+    git-aliases.zsh
+    docker-aliases.zsh
+    ssh-aliases.zsh
+    starship.zsh
+    zoxide.zsh
+    fzf.zsh
+    plugins.zsh
+  )
+
+  # -------------------------------------------------------------------------
+  # Required core modules
+  # -------------------------------------------------------------------------
+
+  for module in "${required_modules[@]}"; do
+    module_file="${config_dir}/${module}"
+
+    if [[ ! -r "$module_file" ]]; then
+      print -u2 -- "HETFS Zsh: required module is missing or unreadable: ${module_file}"
+      return 1
+    fi
+
+    if ! source "$module_file"; then
+      print -u2 -- "HETFS Zsh: required module failed: ${module_file}"
+      return 1
+    fi
+  done
+
+  # -------------------------------------------------------------------------
+  # Optional application modules and integrations
+  # -------------------------------------------------------------------------
+
+  # Eza loads before general aliases so it can own listing commands.
+  for module in "${optional_modules[@]}"; do
+    module_file="${config_dir}/${module}"
+
+    [[ -r "$module_file" ]] || continue
+
+    if ! source "$module_file"; then
+      print -u2 -- "HETFS Zsh: optional module failed: ${module_file}"
+      failed=1
+    fi
+  done
+
+  # -------------------------------------------------------------------------
+  # Required fallback prompt
+  # -------------------------------------------------------------------------
+
+  module_file="${config_dir}/prompt.zsh"
 
   if [[ ! -r "$module_file" ]]; then
-    print -u2 -- "HETFS Zsh: required module is not readable: $module_file"
+    print -u2 -- "HETFS Zsh: required module is missing or unreadable: ${module_file}"
     return 1
   fi
 
-  source "$module_file"
+  if ! source "$module_file"; then
+    print -u2 -- "HETFS Zsh: required module failed: ${module_file}"
+    return 1
+  fi
+
+  # Mark initialization complete only after all required modules succeed.
+  typeset -g _HETFS_ZSHRC_INITIALIZED=1
+
+  return 0
 }
-
-_hetfs_zsh_load_optional_module() {
-  local module="$1"
-  local module_file="${ZDOTDIR:-$HOME}/$module"
-
-  [[ -r "$module_file" ]] || return 0
-
-  source "$module_file"
-}
-
-# ---------------------------------------------------------------------------
-# Required core modules
-# ---------------------------------------------------------------------------
-
-_hetfs_zsh_load_module editor.zsh || return 1
-_hetfs_zsh_load_module options.zsh || return 1
-_hetfs_zsh_load_module history.zsh || return 1
-_hetfs_zsh_load_module completion.zsh || return 1
-
-# ---------------------------------------------------------------------------
-# Optional application aliases
-# ---------------------------------------------------------------------------
-
-# Eza must load before general aliases so it can own listing commands.
-_hetfs_zsh_load_optional_module eza-aliases.zsh
-_hetfs_zsh_load_optional_module aliases.zsh
-
-_hetfs_zsh_load_optional_module git-aliases.zsh
-_hetfs_zsh_load_optional_module docker-aliases.zsh
-_hetfs_zsh_load_optional_module ssh-aliases.zsh
-
-# ---------------------------------------------------------------------------
-# Optional integrations
-# ---------------------------------------------------------------------------
-
-_hetfs_zsh_load_optional_module starship.zsh
-_hetfs_zsh_load_optional_module zoxide.zsh
-_hetfs_zsh_load_optional_module fzf.zsh
-
-# ---------------------------------------------------------------------------
-# Optional plugins
-# ---------------------------------------------------------------------------
-
-_hetfs_zsh_load_optional_module plugins.zsh
-
-# ---------------------------------------------------------------------------
-# Native prompt fallback
-# ---------------------------------------------------------------------------
-
-_hetfs_zsh_load_module prompt.zsh || return 1
-
-# ---------------------------------------------------------------------------
-# Cleanup
-# ---------------------------------------------------------------------------
-
-unfunction _hetfs_zsh_load_module
-unfunction _hetfs_zsh_load_optional_module
