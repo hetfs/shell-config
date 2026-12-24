@@ -1,6 +1,4 @@
-# =============================================================================
-# docker-aliases.zsh
-#
+# HETFS Shell Config — Docker aliases.
 # SPDX-License-Identifier: MIT
 #
 # Docker-specific interactive Zsh aliases.
@@ -16,7 +14,6 @@
 #   - Force and volume-removal aliases can delete resources without
 #     an additional confirmation prompt.
 #   - Docker prune commands retain Docker's normal confirmation behavior.
-# =============================================================================
 
 # ---------------------------------------------------------------------------
 # Docker availability
@@ -28,186 +25,219 @@
 # Idempotency
 # ---------------------------------------------------------------------------
 
-if (( ${+_HETFS_DOCKER_ALIASES_LOADED} )); then
-    return 0
-fi
-
-typeset -g _HETFS_DOCKER_ALIASES_LOADED=1
+(( ${+_HETFS_DOCKER_ALIASES_LOADED} )) && return 0
 
 # ---------------------------------------------------------------------------
-# Docker CLI
+# Configuration precedence
 # ---------------------------------------------------------------------------
+#
+# user (default):
+#   Preserve existing user aliases and functions.
+#
+# hetfs:
+#   HETFS definitions take precedence over conflicting aliases and functions.
+#
+# Invalid values:
+#   Warn and fall back to user precedence.
+#
+# External executables do not participate in ownership decisions.
 
-alias d='docker'
-alias dver='docker version'
-alias dinfo='docker info'
-alias dhelp='docker --help'
+() {
+  local precedence="${HETFS_CONFIG_PRECEDENCE:-user}"
+  local name
+  local definition
 
-# ---------------------------------------------------------------------------
-# Containers
-# ---------------------------------------------------------------------------
+  case "$precedence" in
+    user|hetfs)
+      ;;
+    *)
+      print -u2 -- \
+        "HETFS Zsh: invalid HETFS_CONFIG_PRECEDENCE '${precedence}'; using 'user'."
+      precedence=user
+      ;;
+  esac
 
-alias dps='docker ps'
-alias dpsa='docker ps --all'
-alias dpsq='docker ps --quiet'
-alias dpsaq='docker ps --all --quiet'
+  # -------------------------------------------------------------------------
+  # Docker alias definitions
+  # -------------------------------------------------------------------------
+  #
+  # Keep this collection aligned with bash/modules/docker-aliases.bash.
+  #
+  # The associative array keeps definitions local to this module and avoids
+  # introducing a global helper function.
 
-alias dins='docker inspect'
-alias dports='docker port'
-alias dtop='docker top'
-alias dstats='docker stats'
-alias dstatsn='docker stats --no-stream'
+  local -A docker_aliases=(
+    # Docker CLI
+    d 'docker'
+    dver 'docker version'
+    dinfo 'docker info'
+    dhelp 'docker --help'
 
-alias dcreate='docker create'
-alias drun='docker run'
-alias druni='docker run --interactive'
-alias drunit='docker run --interactive --tty'
-alias drunrm='docker run --rm'
-alias dstart='docker start'
-alias drestart='docker restart'
-alias dstop='docker stop'
-alias dkill='docker kill'
-alias drm='docker rm'
-alias drmf='docker rm --force'
-alias drename='docker rename'
-alias dupdate='docker update'
-alias dwait='docker wait'
+    # Containers
+    dps 'docker ps'
+    dpsa 'docker ps --all'
+    dpsq 'docker ps --quiet'
+    dpsaq 'docker ps --all --quiet'
 
-alias dexec='docker exec --interactive --tty'
-alias dexecn='docker exec'
-alias dlogs='docker logs'
-alias dlogsf='docker logs --follow'
-alias dlogst='docker logs --tail 100'
-alias dlogsf100='docker logs --follow --tail 100'
+    dins 'docker inspect'
+    dports 'docker port'
+    dtop 'docker top'
+    dstats 'docker stats'
+    dstatsn 'docker stats --no-stream'
 
-alias dcp='docker cp'
-alias dcommit='docker commit'
-alias dattach='docker attach'
-alias dattachn='docker attach --no-stdin'
+    dcreate 'docker create'
+    drun 'docker run'
+    druni 'docker run --interactive'
+    drunit 'docker run --interactive --tty'
+    drunrm 'docker run --rm'
+    dstart 'docker start'
+    drestart 'docker restart'
+    dstop 'docker stop'
+    dkill 'docker kill'
+    drm 'docker rm'
+    drmf 'docker rm --force'
+    drename 'docker rename'
+    dupdate 'docker update'
+    dwait 'docker wait'
 
-# ---------------------------------------------------------------------------
-# Images
-# ---------------------------------------------------------------------------
+    dexec 'docker exec --interactive --tty'
+    dexecn 'docker exec'
+    dlogs 'docker logs'
+    dlogsf 'docker logs --follow'
+    dlogst 'docker logs --tail 100'
+    dlogsf100 'docker logs --follow --tail 100'
 
-alias dimg='docker images'
-alias dimgall='docker images --all'
-alias dimgq='docker images --quiet'
-alias dinspectimg='docker image inspect'
+    dcp 'docker cp'
+    dcommit 'docker commit'
+    dattach 'docker attach'
+    dattachn 'docker attach --no-stdin'
 
-alias dbuild='docker build'
-alias dbuildnc='docker build --no-cache'
-alias dbuildx='docker buildx build'
-alias dtag='docker tag'
-alias dpull='docker pull'
-alias dpush='docker push'
-alias drmi='docker rmi'
-alias drmif='docker rmi --force'
-alias dsave='docker save'
-alias dload='docker load'
+    # Images
+    dimg 'docker images'
+    dimgall 'docker images --all'
+    dimgq 'docker images --quiet'
+    dinspectimg 'docker image inspect'
 
-# ---------------------------------------------------------------------------
-# Networks
-# ---------------------------------------------------------------------------
+    dbuild 'docker build'
+    dbuildnc 'docker build --no-cache'
+    dbuildx 'docker buildx build'
+    dtag 'docker tag'
+    dpull 'docker pull'
+    dpush 'docker push'
+    drmi 'docker rmi'
+    drmif 'docker rmi --force'
+    dsave 'docker save'
+    dload 'docker load'
 
-alias dnet='docker network ls'
-alias dnetinspect='docker network inspect'
-alias dnetcreate='docker network create'
-alias dnetconnect='docker network connect'
-alias dnetdisconnect='docker network disconnect'
-alias dnetrm='docker network rm'
+    # Networks
+    dnet 'docker network ls'
+    dnetinspect 'docker network inspect'
+    dnetcreate 'docker network create'
+    dnetconnect 'docker network connect'
+    dnetdisconnect 'docker network disconnect'
+    dnetrm 'docker network rm'
 
-# ---------------------------------------------------------------------------
-# Volumes
-# ---------------------------------------------------------------------------
+    # Volumes
+    dvol 'docker volume ls'
+    dvolinspect 'docker volume inspect'
+    dvolcreate 'docker volume create'
+    dvolrm 'docker volume rm'
 
-alias dvol='docker volume ls'
-alias dvolinspect='docker volume inspect'
-alias dvolcreate='docker volume create'
-alias dvolrm='docker volume rm'
+    # Docker Compose
+    dc 'docker compose'
+    dcver 'docker compose version'
+    dcps 'docker compose ps'
+    dcpsa 'docker compose ps --all'
 
-# ---------------------------------------------------------------------------
-# Docker Compose
-# ---------------------------------------------------------------------------
-# Requires the Docker Compose v2 plugin.
+    dcup 'docker compose up'
+    dcupd 'docker compose up --detach'
+    dcbuild 'docker compose build'
+    dcbuildup 'docker compose up --build'
+    dcbuildupd 'docker compose up --build --detach'
 
-alias dc='docker compose'
-alias dcver='docker compose version'
-alias dcps='docker compose ps'
-alias dcpsa='docker compose ps --all'
+    dcdown 'docker compose down'
+    dcdownv 'docker compose down --volumes'
+    dcstop 'docker compose stop'
+    dcstart 'docker compose start'
+    dcrestart 'docker compose restart'
+    dcpull 'docker compose pull'
+    dcpush 'docker compose push'
 
-alias dcup='docker compose up'
-alias dcupd='docker compose up --detach'
-alias dcbuild='docker compose build'
-alias dcbuildup='docker compose up --build'
-alias dcbuildupd='docker compose up --build --detach'
+    dclogs 'docker compose logs'
+    dclogsf 'docker compose logs --follow'
+    dclogst 'docker compose logs --tail 100'
+    dclogsf100 'docker compose logs --follow --tail 100'
 
-alias dcdown='docker compose down'
-# Removes Compose-managed volumes. This operation does not prompt separately.
-alias dcdownv='docker compose down --volumes'
-alias dcstop='docker compose stop'
-alias dcstart='docker compose start'
-alias dcrestart='docker compose restart'
-alias dcpull='docker compose pull'
-alias dcpush='docker compose push'
+    dcexec 'docker compose exec'
+    dcrun 'docker compose run'
+    dcrm 'docker compose rm'
+    dcconfig 'docker compose config'
+    dcpause 'docker compose pause'
+    dcunpause 'docker compose unpause'
+    dckill 'docker compose kill'
 
-alias dclogs='docker compose logs'
-alias dclogsf='docker compose logs --follow'
-alias dclogst='docker compose logs --tail 100'
-alias dclogsf100='docker compose logs --follow --tail 100'
+    # Docker Contexts
+    dctx 'docker context ls'
+    dctxshow 'docker context show'
+    dctxuse 'docker context use'
+    dctxinspect 'docker context inspect'
+    dctxcreate 'docker context create'
+    dctxrm 'docker context rm'
 
-alias dcexec='docker compose exec'
-alias dcrun='docker compose run'
-alias dcrm='docker compose rm'
-alias dcconfig='docker compose config'
-alias dcpause='docker compose pause'
-alias dcunpause='docker compose unpause'
-alias dckill='docker compose kill'
+    # Docker System
+    dspace 'docker system df'
+    dspacev 'docker system df --verbose'
+    devents 'docker events'
+    dversion 'docker version'
+    dlogin 'docker login'
+    dlogout 'docker logout'
+    dsearch 'docker search'
 
-# ---------------------------------------------------------------------------
-# Docker Contexts
-# ---------------------------------------------------------------------------
+    # Cleanup
+    dprune-containers 'docker container prune'
+    dprune-images 'docker image prune'
+    dprune-images-all 'docker image prune --all'
+    dprune-networks 'docker network prune'
+    dprune-volumes 'docker volume prune'
+    dprune-build 'docker builder prune'
+    dprune-system 'docker system prune'
+    dprune-system-all 'docker system prune --all'
 
-alias dctx='docker context ls'
-alias dctxshow='docker context show'
-alias dctxuse='docker context use'
-alias dctxinspect='docker context inspect'
-alias dctxcreate='docker context create'
-alias dctxrm='docker context rm'
+    # Docker Help
+    dcontainer-help 'docker container --help'
+    dimage-help 'docker image --help'
+    dnetwork-help 'docker network --help'
+    dvolume-help 'docker volume --help'
+    dcompose-help 'docker compose --help'
+  )
 
-# ---------------------------------------------------------------------------
-# Docker System
-# ---------------------------------------------------------------------------
+  # -------------------------------------------------------------------------
+  # Apply ownership policy
+  # -------------------------------------------------------------------------
 
-alias dspace='docker system df'
-alias dspacev='docker system df --verbose'
-alias devents='docker events'
-alias dversion='docker version'
-alias dlogin='docker login'
-alias dlogout='docker logout'
-alias dsearch='docker search'
+  for name in ${(k)docker_aliases}; do
+    definition="${docker_aliases[$name]}"
 
-# ---------------------------------------------------------------------------
-# Cleanup
-# ---------------------------------------------------------------------------
-# Force aliases can remove resources without a confirmation prompt.
-# Prune aliases retain Docker's normal confirmation behavior.
-# Review the target resources before using cleanup commands.
+    if [[ "$precedence" == hetfs ]]; then
+      if (( ${+aliases[$name]} )); then
+        unalias "$name"
+      fi
 
-alias dprune-containers='docker container prune'
-alias dprune-images='docker image prune'
-alias dprune-images-all='docker image prune --all'
-alias dprune-networks='docker network prune'
-alias dprune-volumes='docker volume prune'
-alias dprune-build='docker builder prune'
-alias dprune-system='docker system prune'
-alias dprune-system-all='docker system prune --all'
+      if (( ${+functions[$name]} )); then
+        unfunction "$name"
+      fi
+    fi
 
-# ---------------------------------------------------------------------------
-# Docker Help
-# ---------------------------------------------------------------------------
+    if (( ! ${+aliases[$name]} && ! ${+functions[$name]} )); then
+      alias "${name}=${definition}"
+    fi
+  done
 
-alias dcontainer-help='docker container --help'
-alias dimage-help='docker image --help'
-alias dnetwork-help='docker network --help'
-alias dvolume-help='docker volume --help'
-alias dcompose-help='docker compose --help'
+  # -------------------------------------------------------------------------
+  # Completion marker
+  # -------------------------------------------------------------------------
+  #
+  # Set only after all definitions have been processed.
+
+  typeset -g _HETFS_DOCKER_ALIASES_LOADED=1
+}
