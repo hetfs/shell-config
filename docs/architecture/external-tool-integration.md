@@ -1,934 +1,379 @@
-HETFS Shell Config — External Tool Integration
+# External Tool Integration
 
-Project: HETFS Shell Config
-Document: External Tool Integration
-Status: Proposed
-Version: 1.1
-Last Updated: 2026-12-21
+**Optional integrations. Native initialization. Independent failure handling.**
+
+| Field | Value |
+|---|---|
+| Project | HETFS Shell Config |
+| Document | External Tool Integration |
+| Status | Proposed |
+| Version | 1.2 |
+| Last updated | 2026-12-24 |
 
 ---
 
-1. Purpose
+## Table of Contents
 
-This document defines the architecture and engineering requirements for integrating external command-line tools with HETFS Shell Config.
+1. [Purpose](#1-purpose)
+2. [Scope](#2-scope)
+3. [Architectural Principles](#3-architectural-principles)
+4. [Supported Shells and Platforms](#4-supported-shells-and-platforms)
+5. [Integration Architecture](#5-integration-architecture)
+6. [Integration Contract](#6-integration-contract)
+7. [Executable Discovery](#7-executable-discovery)
+8. [Version and Capability Detection](#8-version-and-capability-detection)
+9. [Execution Context](#9-execution-context)
+10. [Shell-Specific Integration](#10-shell-specific-integration)
+11. [Integration Categories](#11-integration-categories)
+12. [Configuration Ownership](#12-configuration-ownership)
+13. [Functions, Aliases, and Wrappers](#13-functions-aliases-and-wrappers)
+14. [Completion Integration](#14-completion-integration)
+15. [Prompt Integration](#15-prompt-integration)
+16. [Disable Controls](#16-disable-controls)
+17. [Initialization and Idempotency](#17-initialization-and-idempotency)
+18. [Failure Handling](#18-failure-handling)
+19. [Performance Requirements](#19-performance-requirements)
+20. [Security Requirements](#20-security-requirements)
+21. [Platform Compatibility](#21-platform-compatibility)
+22. [Testing and Validation](#22-testing-and-validation)
+23. [Diagnostics](#23-diagnostics)
+24. [Architectural Constraints](#24-architectural-constraints)
+25. [Acceptance Criteria](#25-acceptance-criteria)
+26. [References](#26-references)
 
-It establishes a consistent integration model across the five officially supported shells:
+---
 
-- "Bash" (https://www.gnu.org/software/bash/)
-- "Zsh" (https://www.zsh.org/)
-- "Fish" (https://fishshell.com/)
-- "PowerShell 7+" (https://github.com/PowerShell/PowerShell)
-- "Nushell" (https://www.nushell.sh/)
+## 1. Purpose
 
-The document covers executable discovery, capability detection, shell initialization, command integration, completion support, optional features, compatibility, performance, and failure handling.
+This document defines how HETFS Shell Config integrates external command-line applications with [Bash](https://www.gnu.org/software/bash/), [Zsh](https://www.zsh.org/), [Fish](https://fishshell.com/), [PowerShell 7+](https://github.com/PowerShell/PowerShell), and [Nushell](https://www.nushell.sh/).
 
-The primary objective is to provide consistent shell-side integrations without making Shell Config responsible for installing, updating, or maintaining external applications.
+Integrations use each shell's native mechanisms, without making Shell Config responsible for the applications themselves. These are requirements, not a claim that any integration is implemented or validated.
 
-External integrations MUST respect the environment requirements defined in "Environment Management" (./environment-management.md) and the execution contexts defined in "Startup Lifecycle" (./startup-lifecycle.md).
+## 2. Scope
 
-2. Scope
+**In scope:** discovery, version and capability checks, initialization, aliases, functions, justified wrappers, completion, prompt and interactive enhancements, graceful failure, diagnostics, and context-aware loading.
 
-2.1 In scope
+**Out of scope:** installing, updating, removing, or packaging applications; package and dependency management; native application configuration and plugins; terminal emulators; dotfile deployment; and operating system provisioning.
 
-HETFS Shell Config MAY provide:
+Shell Config owns only the code connecting a shell to an application. Initializing `zoxide` does not transfer ownership of its executable, configuration, or updates.
 
-- External executable discovery.
-- Executable availability checks.
-- Version and capability detection.
-- Shell-specific initialization.
-- Optional aliases and functions.
-- Command wrappers where explicitly justified.
-- Shell completion integration.
-- Prompt integration.
-- Optional interactive enhancements.
-- Graceful handling of missing or incompatible tools.
-- Integration validation and diagnostics.
-- Startup-context-aware integration loading.
+## 3. Architectural Principles
 
-2.2 Out of scope
+| Principle | Requirement |
+|---|---|
+| Optional | Integrations are optional unless an explicit decision says otherwise. |
+| Native | Use documented shell and application interfaces. Consistency does not require identical mechanisms. |
+| Independent | Each integration loads and disables on its own, and depends on others only when technically necessary. |
+| Capability-based | An executable's presence does not prove compatibility. |
+| Graceful | A missing tool never blocks startup or triggers installation. |
+| Lightweight | Avoid unnecessary processes, checks, scans, network access, and blocking work. |
+| Consistent environment | Use the established environment without rebuilding `PATH`. |
+| Owned | Never silently replace user definitions or application configuration. |
 
-HETFS Shell Config does not own:
+## 4. Supported Shells and Platforms
 
-- Installing external tools.
-- Updating or removing external tools.
-- Managing operating-system packages.
-- Managing system-wide dependencies.
-- Defining package-manager policies.
-- Maintaining native configuration files belonging to external tools.
-- Managing terminal emulator configuration.
-- Replacing native shell functionality without an explicit architectural decision.
-- Deploying user-level application configurations.
-- Managing application-specific plugin ecosystems.
+| Shell | Native mechanisms |
+|---|---|
+| Bash | Functions, aliases, completion |
+| Zsh | Functions, aliases, completion, hooks |
+| Fish | Functions, abbreviations, completions, events |
+| PowerShell 7+ | Functions, aliases, argument completers |
+| Nushell | Commands, aliases, completions, environment configuration |
 
-These responsibilities remain outside the scope of this project.
+Each integration declares its shells and platforms. Support in one shell implies nothing about another, and upstream application support does not establish HETFS support. Windows PowerShell 5.1 is out of scope.
 
-3. Architectural Principles
+Linux, macOS, native Windows, WSL, MSYS2, and Git Bash are distinct targets. See [Shell and Platform Support](./shell-support.md).
 
-3.1 Optional by default
+## 5. Integration Architecture
 
-External tools are optional unless an explicit dependency decision establishes otherwise.
+### 5.1 Lifecycle
 
-A missing optional executable MUST NOT prevent a shell from starting or disable unrelated functionality.
-
-An integration MUST NOT silently convert an optional tool into a mandatory dependency.
-
-3.2 Native-first integration
-
-Integrations MUST use documented, supported mechanisms provided by the target shell and external tool.
-
-Shell Config MUST NOT introduce unnecessary compatibility layers or replace native shell behavior merely to create uniformity.
-
-3.3 Explicit capability detection
-
-Executable presence does not prove that every integration feature is supported.
-
-An integration MUST verify the capabilities it requires before enabling them.
-
-For example:
-
-- An executable may exist but be incompatible with the expected interface.
-- A tool may be installed without its shell integration component.
-- A completion definition may require a particular tool version.
-- A prompt integration may require interactive shell execution.
-- A tool may expose different integration interfaces across operating systems.
-
-3.4 Graceful degradation
-
-When an optional integration is unavailable, Shell Config MUST continue with the remaining supported functionality.
-
-Failures MUST be isolated to the affected integration.
-
-3.5 Clear ownership
-
-Shell Config owns its shell-side integration code. It does not assume ownership of external applications or their native configuration systems.
-
-3.6 Cross-shell consistency
-
-Shell Config SHOULD provide consistent behavior where practical while respecting differences in shell syntax, execution models, environment handling, and completion systems.
-
-Cross-shell consistency MUST NOT require identical implementation mechanisms.
-
-3.7 Minimal startup overhead
-
-Integrations MUST NOT introduce unnecessary startup processes, repeated executable lookups, expensive version checks, network operations, or blocking activities.
-
-3.8 Startup-context awareness
-
-Integrations MUST respect the execution context of the current shell.
-
-The implementation MUST distinguish between login, interactive, and non-interactive execution where those distinctions apply.
-
-Interactive-only integrations MUST NOT load during non-interactive execution.
-
-3.9 Environment consistency
-
-Integrations MUST use the environment established by the shell's environment initialization stage.
-
-They MUST NOT independently reconstruct PATH or override inherited environment values without an explicit requirement.
-
-4. Supported Shells
-
-External-tool integrations MUST explicitly declare which of the five supported shells they support.
-
-Shell| Integration language or mechanism
-Bash| Bash functions, aliases, completion, and initialization
-Zsh| Zsh functions, aliases, completion, and initialization
-Fish| Fish functions, abbreviations, completions, and initialization
-PowerShell 7+| PowerShell functions, aliases, argument completers, and initialization
-Nushell| Nushell commands, aliases, completions, and environment configuration
-
-An integration implemented for one shell MUST NOT be assumed to work in another.
-
-Shell-specific integration code MUST use the target shell's native syntax and documented interfaces.
-
-PowerShell support MUST target PowerShell 7+. Windows PowerShell 5.1 MUST NOT be introduced as a compatibility requirement.
-
-Platform support MUST follow "Shell and Platform Support" (./shell-support.md). An integration MUST NOT claim support for a platform merely because its external tool is available there.
-
-5. External-Tool Integration Model
-
-Each integration SHOULD follow a consistent logical lifecycle.
-
+```mermaid
 flowchart TD
-    A["Shell startup"] --> B["Detect execution context"]
-    B --> C{"Integration applicable?"}
-    C -->|No| Z["Skip integration"]
-    C -->|Yes| D["Check enablement"]
-    D --> E{"Enabled?"}
+    A["Shell startup"] --> B{"Context applicable?"}
+    B -->|No| Z["Skip"]
+    B -->|Yes| C{"Enabled?"}
+    C -->|No| Z
+    C -->|Yes| D{"Executable found?"}
+    D -->|No| Z
+    D -->|Yes| E{"Compatible?"}
     E -->|No| Z
-    E -->|Yes| F["Discover executable"]
-    F --> G{"Executable available?"}
-    G -->|No| Z
-    G -->|Yes| H["Check required capabilities"]
-    H --> I{"Capabilities supported?"}
-    I -->|No| Z
-    I -->|Yes| J["Initialize shell integration"]
-    J --> K["Register optional features"]
-    K --> L["Integration available"]
+    E -->|Yes| F["Initialize"]
+    F --> G{"Succeeded?"}
+    G -->|No| H["Report failure"]
+    G -->|Yes| I["Register optional features"]
+    I --> J["Record success"]
+```
 
-The lifecycle MUST NOT perform installation, updates, downloads, or native configuration deployment.
+This is a logical model, not a shared loader. An integration MAY omit stages that do not apply.
 
-5.1 Integration stages
+### 5.2 No shared runtime
 
-Stage| Responsibility
-Execution-context detection| Determine whether the integration is applicable to the current shell execution context.
-Enablement check| Determine whether the integration is enabled.
-Executable discovery| Locate the required executable using native command-resolution mechanisms.
-Capability detection| Verify required functionality and compatibility.
-Initialization| Load the supported shell integration.
-Feature registration| Register approved functions, aliases, completions, or prompt features.
-Failure handling| Skip unavailable functionality without disrupting startup.
+No cross-shell registry, alias registry, initialization engine, state service, or synchronization layer. Common requirements belong in documentation and tests.
 
-An integration MAY omit stages that are not relevant to its documented interface.
+### 5.3 Dependencies
 
-5.2 Integration isolation
+Document genuine dependencies and their order. Avoid circular dependencies.
 
-Each integration MUST be independently loadable and independently disableable through its documented configuration mechanism.
+## 6. Integration Contract
 
-A failure in one integration MUST NOT prevent unrelated integrations from initializing.
+### 6.1 Required documentation
 
-The implementation MUST avoid shared mutable state between unrelated integrations unless an explicit dependency requires it.
+| Field | Description |
+|---|---|
+| Name and application | Identifier and executable |
+| Purpose | Why it exists |
+| Shells and platforms | Targets and validated environments |
+| Contexts | Login, interactive, non-interactive |
+| Requirements | Executables, versions, capabilities, variables, `PATH` entries |
+| Initialization | Supported mechanism |
+| Features | Functions, aliases, completion, hooks, prompt |
+| Controls | How to disable it |
+| Ownership | Owner of native configuration |
+| Failure behavior | What happens on failure |
+| Validation and status | Tests, limitations, compatibility status |
 
-6. Integration Contract
+### 6.2 Requirements
 
-Every external-tool integration MUST define its requirements before implementation.
+Every integration MUST use documented interfaces, verify executables before use, assume no installation location, respect shell, platform, and context, change nothing unrelated, preserve user configuration, use no network at startup, and install nothing.
 
-6.1 Required metadata
+It follows [Environment Management](./environment-management.md): never replace `PATH`, add duplicates, overwrite user values without policy, or create directories.
 
-An integration specification MUST identify:
+## 7. Executable Discovery
 
-Field| Description
-Integration ID| Stable, unique integration identifier
-Tool name| External executable or application name
-Purpose| Reason for integrating the tool
-Supported shells| Shells that receive the integration
-Supported platforms| Operating systems and environments where it is supported
-Execution contexts| Login, interactive, non-interactive, or other applicable contexts
-Executable requirements| Required executable names and discovery expectations
-Version requirements| Minimum, maximum, or tested versions where applicable
-Required capabilities| Features necessary for the integration
-Initialization method| Documented shell integration mechanism
-Optional features| Completions, aliases, functions, prompt support, or other features
-Configuration ownership| Owner of the tool's native configuration
-Environment requirements| Required variables or PATH entries
-Failure behavior| Expected behavior when requirements are not met
-Validation method| Tests used to verify the integration
+### 7.1 Native discovery
 
-6.2 Integration requirements
+| Shell | Find an external executable with |
+|---|---|
+| Bash | `type -P` |
+| Zsh | `whence -p` or `$commands` |
+| Fish | `command -q` |
+| PowerShell 7+ | `Get-Command -CommandType Application` |
+| Nushell | `which`, filtering for external commands |
 
-An integration MUST:
+General lookups such as `command -v` or `type -q` can also match aliases, functions, or built-ins.
 
-- Use documented interfaces.
-- Verify required executables before invoking them.
-- Avoid assuming installation locations.
-- Respect the active shell and platform.
-- Respect the current execution context.
-- Use the environment established by Shell Config.
-- Avoid changing unrelated shell behavior.
-- Avoid overwriting user-owned configuration.
-- Avoid network access during startup.
-- Avoid installation or update operations.
-- Fail without interrupting unrelated initialization.
-- Document its dependencies and limitations.
-- Declare its compatibility status.
+### 7.2 Identity and paths
 
-6.3 Environment requirements
+A matching name does not prove it is the expected application. Where trust matters, check the resolved path. Account for platform names and extensions, `PATH` order, user and system locations, WSL and MSYS2 behavior, and earlier `PATH` changes. Do not alter `PATH` to work around a faulty installation.
 
-An integration that depends on environment variables or executable paths MUST document those requirements.
+### 7.3 Failure and performance
 
-It MUST use the environment management mechanisms defined in "Environment Management" (./environment-management.md).
+Skip missing tools quietly, with diagnostics on request. Look up only applicable, enabled integrations. Any caching stays local to the shell.
 
-An integration MUST NOT:
+## 8. Version and Capability Detection
 
-- Replace the complete PATH.
-- Add duplicate PATH entries.
-- Override existing user-provided values without an explicit policy.
-- Assume that a particular installation directory exists.
-- Create missing directories during startup.
+Check versions only when behavior depends on them, using documented interfaces and reliable comparison that tolerates unexpected output. Prefer testing the needed feature over a version threshold, with no network or installation.
 
-7. Executable Discovery
+Define behavior for unsupported or unknown versions, normally skipping the affected feature.
 
-7.1 Discovery mechanism
+| Classification | Meaning |
+|---|---|
+| Supported | Implemented and validated for the declared environment. |
+| Partially supported | Some features or environments remain incomplete. |
+| Unsupported | Unavailable or out of scope. |
 
-Shell Config SHOULD use native command-resolution mechanisms.
+**Pending validation** is a tracking state, not a classification. Evaluate each combination of shell, system, environment, feature, and application version.
 
-It MUST NOT assume that every executable is installed in a common directory.
+## 9. Execution Context
 
-Examples include:
+| Feature | Loads in |
+|---|---|
+| Required variables | Contexts that need them |
+| Aliases, widgets, key bindings, fuzzy selection | Interactive |
+| Completion | Interactive, where supported |
+| Prompt and terminal features | Interactive with required capabilities |
 
-Shell| Discovery mechanism
-Bash| "command -v"; use executable-specific lookup when necessary
-Zsh| "command -v" or native command lookup
-Fish| "type -q" or native executable lookup
-PowerShell 7+| "Get-Command"
-Nushell| Native command resolution
+Non-interactive setup is limited to what scripts and child processes need, with no prompts, banners, or output. Document login behavior and avoid initializing twice.
 
-The implementation MUST distinguish between executable availability and successful integration.
+## 10. Shell-Specific Integration
 
-Where command resolution can return aliases, functions, or built-in commands, the integration MUST verify that the resolved command satisfies its executable requirements.
+| Shell | Requirements |
+|---|---|
+| Bash | Bash 4.4+ syntax, interactive guards, no unconditional external commands. |
+| Zsh | Respect startup order, avoid repeated completion setup, no Bash-specific scripts. |
+| Fish | Native syntax and scopes, no duplicate event handlers, `status is-interactive` guards. |
+| PowerShell 7+ | Native APIs, no profile writes, no stray pipeline output, respect profile contexts. |
+| Nushell | Native data structures and environment scoping, no POSIX assumptions, preserve pipelines. |
 
-7.2 PATH considerations
+All preserve existing user definitions. PowerShell profile ownership remains with [pwsh-config](https://github.com/hetfs/pwsh-config). Nushell resolves `source` paths at parse time, so optional generated files need a design that handles their absence.
 
-Executable discovery depends on the active environment.
+## 11. Integration Categories
 
-Integrations MUST account for:
+| Category | Examples |
+|---|---|
+| Command-line utilities | `bat`, `eza`, `fd`, `ripgrep` |
+| Navigation | `zoxide` |
+| Interactive selection | `fzf` |
+| Project environments | `direnv` |
+| Prompt | `starship` |
+| File management | `yazi` |
 
-- Platform-specific executable names.
-- PATH ordering.
-- User-level installation locations.
-- System-level installation locations.
-- Windows executable extensions.
-- WSL and MSYS2 environment differences.
-- Changes to PATH made by earlier initialization stages.
+These are examples, not approved or required dependencies.
 
-Shell Config MUST NOT modify PATH solely to compensate for an undocumented or incorrect tool installation.
+## 12. Configuration Ownership
 
-PATH construction, ordering, and environment ownership are defined in "Environment Management" (./environment-management.md).
+Application files, themes, bindings, plugins, and completion definitions remain owned by the application or user. Shell Config MUST NOT deploy competing copies, overwrite them, or silently create them.
 
-7.3 Discovery failures
+Use documented discovery for configuration paths, never invented ones. A custom path requires a documented reason, owner, opt-out, preservation of existing settings, and effects on other processes. Set application variables only when needed, preserving user values unless a documented rule applies.
 
-When an executable cannot be found:
+## 13. Functions, Aliases, and Wrappers
 
-- Skip the affected integration.
-- Preserve normal shell startup.
-- Avoid repeated discovery attempts during the same initialization.
-- Do not install or download the missing tool.
-- Provide diagnostics only when explicitly requested or when a failure requires actionable reporting.
+Use aliases for simple substitutions and functions for arguments, conditions, or shell-specific behavior.
 
-7.4 Executable resolution safety
+| `HETFS_CONFIG_PRECEDENCE` | Behavior |
+|---|---|
+| `user` | Default. Preserve existing aliases and functions. |
+| `hetfs` | HETFS definitions replace conflicting ones. |
 
-An integration MUST NOT execute an arbitrary command merely because a matching executable name appears in an untrusted directory.
+Set it before modules load. Invalid values warn and fall back to `user`. An installed executable does not block a definition. See the [Configuration Contract](./configuration-contract.md).
 
-Where executable trust matters, the integration SHOULD validate the resolved path against its documented expectations.
+Do not override native commands without documented purpose and tests. Wrappers MUST forward arguments and streams, preserve exit status, handle missing tools, and never report failure as success.
 
-Shell Config MUST NOT introduce privileged command execution or assume that user-level PATH entries are appropriate for elevated processes.
+Where a shell supports a local override file, load it after HETFS modules and document it. Claim only what is implemented and tested.
 
-8. Version and Capability Detection
+## 14. Completion Integration
 
-8.1 Version checks
+Use native mechanisms and documented application interfaces. Declare support per shell, avoid duplicate registration and startup cost, respect existing completion settings, and test completion separately. A completion failure never stops the tool itself from working.
 
-Version checks MUST be introduced only when the integration depends on version-specific behavior.
+## 15. Prompt Integration
 
-Shell Config SHOULD NOT execute every external tool's version command during every startup without a demonstrated requirement.
+Initialize only interactively, once, through the documented hook. Define provider selection, and never run competing providers without a validated policy. Preserve the user's chosen prompt, keep a native fallback, avoid unnecessary refresh work, and leave themes and settings to the application's owner.
 
-Where version detection is necessary:
+## 16. Disable Controls
 
-- Use a documented version interface.
-- Handle unexpected output.
-- Avoid assuming a particular version format.
-- Compare versions using a reliable method.
-- Define behavior for unsupported versions.
-- Avoid repeating the check unnecessarily within the same initialization.
+Each integration MUST have a documented, tested control, checked before initialization and affecting nothing else. Name them consistently, for example:
 
-8.2 Capability checks
+```bash
+HETFS_BASH_DISABLE_FZF=1
+HETFS_ZSH_DISABLE_FZF=1
+```
 
-Capability checks are preferable when a tool exposes a stable way to detect a specific feature.
+These are illustrative. Document the actual names. A shell-wide disable control is documented separately and changes no user configuration.
 
-An integration SHOULD verify the functionality it actually needs rather than relying only on an arbitrary version threshold.
+## 17. Initialization and Idempotency
 
-Capability detection MUST NOT require network access or installation operations.
+Initialize only after context, enablement, executable, and capability checks.
 
-8.3 Compatibility policy
+For generated shell code, verify the executable, use the documented command, capture output, check for failure before evaluating, and never evaluate untrusted or network content. A matching name alone does not make output trustworthy.
 
-Every integration MUST declare its compatibility status.
+Record success only after setup completes. Do not claim rollback unless implemented and tested, and document possible partial state. Repeated runs MUST NOT duplicate hooks, completions, or `PATH` entries. Startup creates no persistent files beyond shell-managed history and caches.
 
-Status| Meaning
-Supported| The integration has been implemented and validated for the declared environment.
-Partially supported| Some features or environments are unavailable or unvalidated.
-Unsupported| The integration is intentionally unavailable for the declared environment.
-Pending validation| Compatibility has not yet been established.
+## 18. Failure Handling
 
-A tool's upstream support for a shell does not automatically establish HETFS integration support.
+| Condition | Behavior |
+|---|---|
+| Missing executable | Skip, with no installation or `PATH` workaround. |
+| Unsupported version | Skip unsupported features, and report when useful. |
+| Missing capability | Skip only the features that depend on it. |
+| Initialization failure | Report, do not mark successful, and continue. |
 
-Compatibility MUST be evaluated for the actual combination of:
+Optional failures never stop the shell or other integrations, and are distinct from core failures.
 
-- Shell and version.
-- Operating system and version.
-- Execution environment.
-- Integration features.
-- Required external tool versions.
+## 19. Performance Requirements
 
-9. Shell-Specific Integration
+Follow [Startup Lifecycle](./startup-lifecycle.md). Avoid repeated checks and processes, use lazy loading where it measurably helps, and keep non-interactive setup minimal.
 
-External tools MUST use the native integration mechanisms of each supported shell.
+Startup emits no banners, debug messages, progress, unhandled errors, or stray PowerShell output. Measure first and repeated, interactive and non-interactive, with and without tools. Set targets after baselines exist.
 
-9.1 Bash
+## 20. Security Requirements
 
-Potential integration mechanisms include:
+Shell Config MUST NOT download or run remote code, install software, evaluate untrusted input, execute content from untrusted paths, expose secrets, change system configuration, require administrative privileges, add untrusted directories to privileged paths, or overwrite user configuration. Persistent file changes need a separately approved design.
 
-- Shell functions.
-- Aliases.
-- Completion scripts.
-- Documented initialization commands.
-- Interactive-only initialization.
+## 21. Platform Compatibility
 
-Requirements:
+| Environment | Considerations |
+|---|---|
+| Linux | Resolution, permissions, integration files |
+| macOS | Installation paths and startup behavior |
+| Windows | Extensions, PowerShell discovery, process behavior |
+| WSL | Linux behavior, Windows interoperability, `PATH` |
+| MSYS2 | POSIX layer and executable resolution |
+| Git Bash | Bash compatibility with Windows executables |
 
-- Keep interactive integrations out of non-interactive startup.
-- Avoid unconditional external command execution.
-- Respect existing user-defined functions and aliases.
-- Avoid modifying global shell behavior without an explicit decision.
-- Preserve compatibility with supported Bash environments.
-- Use Bash-native syntax for Bash-specific integration code.
+Each integration declares where it was tested.
 
-Reference: "GNU Bash Manual" (https://www.gnu.org/software/bash/manual/).
+## 22. Testing and Validation
 
-9.2 Zsh
+### 22.1 Static checks
 
-Potential integration mechanisms include:
+Use `bash -n`, `zsh -n`, `fish --no-execute`, and the PowerShell and Nushell parsers, verified against minimum versions. Passing them does not prove the integration works.
 
-- Shell functions.
-- Aliases.
-- Completion system integration.
-- Documented initialization commands.
-- Zsh-specific hooks.
+### 22.2 Scenarios
 
-Requirements:
+Test tool available, missing, incompatible, and disabled; login, interactive, and non-interactive runs; user command conflicts; missing completion or variables; unexpected output; partial failure; and repeated initialization.
 
-- Respect native Zsh startup ordering.
-- Avoid unnecessary repeated completion initialization.
-- Preserve user-defined functions and aliases.
-- Avoid Bash-specific integration scripts.
-- Use Zsh-native behavior where available.
-- Keep interactive-only integrations out of non-interactive execution.
+### 22.3 Regressions and isolation
 
-Reference: "Zsh Documentation" (https://zsh.sourceforge.io/Doc/).
+Confirm native commands and other integrations still work, nothing is installed or downloaded, and user configuration is unchanged. Use temporary environments and fake executables, never the developer's real configuration.
 
-9.3 Fish
+### 22.4 Evidence
 
-Potential integration mechanisms include:
+Record shell, system, environment, feature, application version, tests, limitations, and date.
 
-- Fish functions.
-- Abbreviations.
-- Completions.
-- Event handlers.
-- Documented initialization commands.
+## 23. Diagnostics
 
-Requirements:
+Offer an explicit way to inspect identifier, shell, platform, context, executable and path, version, capabilities, compatibility, and failure reason, without secrets. Normal startup stays quiet.
 
-- Use native Fish syntax.
-- Avoid POSIX shell syntax where Fish-specific behavior is required.
-- Respect Fish variable scopes.
-- Keep interactive-only behavior out of non-interactive execution.
-- Avoid duplicate event handlers and repeated registration.
-- Preserve existing user-defined functions and abbreviations.
+| State | Meaning |
+|---|---|
+| Disabled | Turned off by the user |
+| Unavailable | Executable missing |
+| Incompatible | Version or capability missing |
+| Skipped | Context does not apply |
+| Failed | Initialization unsuccessful |
+| Initialized | Completed successfully |
 
-Reference: "Fish Documentation" (https://fishshell.com/docs/current/).
+## 24. Architectural Constraints
 
-9.4 PowerShell 7+
+1. Tools are optional, and Shell Config never installs, updates, or removes them.
+2. Native application configuration stays outside ownership.
+3. Integrations declare shells and platforms and use native, documented interfaces.
+4. Failures are isolated, and startup stays quiet.
+5. Interactive features do not load non-interactively.
+6. User definitions follow the precedence policy.
+7. Initialization is idempotent, and success markers mean success.
+8. Startup deploys nothing.
+9. No shared cross-shell runtime.
+10. Compatibility claims require evidence.
 
-Potential integration mechanisms include:
+## 25. Acceptance Criteria
 
-- Functions.
-- Aliases.
-- Argument completers.
-- Documented initialization commands.
-- PowerShell-native command discovery.
+- [ ] Integration boundaries and ownership are defined for all five shells.
+- [ ] Discovery and capability checks are specified.
+- [ ] Missing tools and failures are handled and isolated.
+- [ ] Each integration can be disabled.
+- [ ] Execution contexts, completion, and prompts are documented.
+- [ ] Precedence, environment, and startup rules match related documents.
+- [ ] Security requirements are testable.
+- [ ] Diagnostic states are distinguished.
+- [ ] Claims require validation evidence.
 
-Requirements:
+## 26. References
 
-- Use PowerShell 7+ syntax and APIs.
-- Avoid Windows PowerShell 5.1 compatibility assumptions.
-- Avoid writing directly to profile files.
-- Avoid unexpected pipeline output.
-- Preserve native command discovery and execution behavior.
-- Respect PowerShell's profile execution contexts.
-- Keep interactive-only integrations out of non-interactive execution.
+- [Bash Reference Manual](https://www.gnu.org/software/bash/manual/)
+- [Zsh Documentation](https://zsh.sourceforge.io/Doc/)
+- [Fish Documentation](https://fishshell.com/docs/current/)
+- [PowerShell Documentation](https://learn.microsoft.com/powershell/)
+- [Nushell Book](https://www.nushell.sh/book/)
 
-Reference: "PowerShell Documentation" (https://learn.microsoft.com/powershell/).
+### Related documents
 
-9.5 Nushell
-
-Potential integration mechanisms include:
-
-- Custom commands.
-- Aliases.
-- Environment configuration.
-- Native completion definitions.
-- Documented initialization commands.
-
-Requirements:
-
-- Use Nushell-native syntax and data structures.
-- Avoid assuming POSIX shell semantics.
-- Respect Nushell environment scoping.
-- Avoid importing incompatible shell scripts.
-- Preserve native command and pipeline behavior.
-- Respect Nushell's startup and execution contexts.
-
-Reference: "Nushell Documentation" (https://www.nushell.sh/book/).
-
-10. Optional Integration Categories
-
-External-tool integrations SHOULD be grouped by functionality.
-
-Category| Description| Examples
-Command-line utilities| Improve common command-line workflows| "bat", "eza", "fd", "ripgrep"
-Navigation| Improve directory navigation| "zoxide"
-Interactive selection| Provide interactive search and selection| "fzf"
-Environment management| Load project-specific environment variables| "direnv"
-Prompt integration| Provide a configurable shell prompt| "starship"
-Terminal file management| Provide interactive file management| "yazi"
-
-These examples describe potential integration categories. They do not establish approved dependencies, required tools, installation requirements, or a commitment to implement every integration.
-
-No external CLI tool becomes an approved dependency merely because it appears in this document.
-
-11. Native Configuration Ownership
-
-External tools frequently provide their own configuration systems.
-
-Examples include:
-
-- Configuration files.
-- Theme definitions.
-- Key bindings.
-- Plugin settings.
-- Environment variables.
-- Application-specific completion definitions.
-
-Shell Config MUST NOT become the source of truth for these native configurations.
-
-11.1 Ownership rules
-
-- Shell Config owns only its shell-side integration code.
-- Tool-native configuration remains outside Shell Config.
-- Shell Config MUST NOT independently deploy competing copies of native tool configurations.
-- Tool installation and updates remain outside the project.
-- Shell Config MUST NOT overwrite user-owned configuration.
-- Integration code MUST NOT silently create competing configuration files.
-- Shell Config MUST NOT assume that an integration grants it ownership of the external tool.
-
-11.2 Configuration discovery
-
-When an external tool requires a configuration path, Shell Config SHOULD use the tool's documented configuration discovery mechanism.
-
-It MUST NOT invent configuration paths or environment variables.
-
-Any integration that requires a custom configuration path MUST document:
-
-- Why the override is necessary.
-- Who owns the configuration.
-- Whether the override is optional.
-- How existing user settings are preserved.
-- How the override affects other tool integrations or processes.
-
-12. Command Wrappers, Aliases, and Functions
-
-Shell Config MAY expose shell-side conveniences when they provide clear value.
-
-12.1 Aliases
-
-Aliases SHOULD remain:
-
-- Optional where practical.
-- Clearly documented.
-- Consistent with native shell conventions.
-- Free from unexpected argument transformations.
-
-Shell Config MUST NOT replace important native commands without an explicit architectural decision.
-
-12.2 Functions
-
-Functions are appropriate when an integration requires:
-
-- Argument handling.
-- Conditional execution.
-- Shell-specific behavior.
-- A stable interface around an optional executable.
-
-Functions MUST preserve meaningful exit codes and command output.
-
-12.3 Command precedence
-
-An integration MUST NOT silently shadow:
-
-- Existing user functions.
-- Existing aliases.
-- Native shell commands.
-- Commands provided by other installed tools.
-
-Any intentional command replacement MUST be explicitly documented and validated.
-
-12.4 Wrapper behavior
-
-Command wrappers MUST preserve expected command semantics.
-
-They SHOULD:
-
-- Forward supported arguments without unexpected modification.
-- Preserve standard input and output behavior.
-- Return the underlying command's meaningful exit status.
-- Avoid introducing unnecessary subprocesses.
-- Report missing dependencies without terminating the shell.
-
-A wrapper MUST NOT conceal a failed command by returning a successful status.
-
-13. Completion Integration
-
-Shell Config MAY provide completion integration when the external tool supports a documented completion interface.
-
-13.1 Completion requirements
-
-Completion integrations MUST:
-
-- Use native completion mechanisms.
-- Load completion definitions only in appropriate contexts.
-- Avoid duplicate registration.
-- Avoid unnecessary startup execution.
-- Respect existing completion configuration.
-- Handle missing completion files or executables gracefully.
-- Validate completion behavior independently from executable availability.
-
-13.2 Shell-specific behavior
-
-Completion support MUST be declared per shell.
-
-Support in one shell does not imply support in the others.
-
-A completion implementation MUST use the target shell's native completion interface.
-
-13.3 Failure handling
-
-Missing or incompatible completion support MUST NOT prevent the underlying executable from being used.
-
-Completion failures MUST remain isolated from unrelated shell functionality.
-
-14. Prompt Integration
-
-Prompt integrations require special consideration because prompt initialization can execute during interactive shell startup and command execution.
-
-14.1 Requirements
-
-Prompt integrations MUST:
-
-- Initialize only in supported interactive contexts.
-- Use the tool's documented shell integration.
-- Avoid duplicate initialization.
-- Preserve user-selected prompt configuration.
-- Avoid writing directly to native tool configuration files.
-- Prevent unexpected startup output.
-- Avoid expensive operations on every prompt refresh.
-- Fail safely when the prompt executable is unavailable.
-
-14.2 Prompt configuration boundary
-
-Prompt integration MUST NOT make Shell Config responsible for the prompt application's native configuration.
-
-Shell Config MAY initialize the documented shell hook or command required by the prompt application.
-
-The prompt application's themes, settings, and other native configuration remain outside this project's scope.
-
-15. Startup and Loading Performance
-
-15.1 Startup behavior
-
-External integrations MUST respect the startup lifecycle defined in "Startup Lifecycle" (./startup-lifecycle.md).
-
-The implementation SHOULD:
-
-- Avoid repeated executable discovery.
-- Avoid unnecessary subprocesses.
-- Avoid repeated version checks.
-- Avoid loading unrelated integration modules.
-- Prefer lightweight capability checks.
-- Use lazy loading where it provides measurable value.
-- Keep non-interactive initialization minimal.
-- Initialize dependent integrations only after required environment values are available.
-
-15.2 Execution-context policy
-
-Integration loading MUST follow these general rules:
-
-Integration type| Expected execution context
-Required environment setup| Contexts where the required child-process environment must be available
-Command discovery and lightweight checks| Contexts explicitly required by the integration
-Interactive aliases and functions| Interactive sessions
-Interactive completions| Appropriate interactive completion contexts
-Prompt integration| Interactive sessions
-Terminal-dependent enhancements| Interactive sessions with the required terminal capabilities
-
-These rules describe architectural expectations. Each shell's native startup behavior determines the exact loading mechanism.
-
-15.3 Initialization isolation
-
-Each integration SHOULD be independently loadable.
-
-A failure in one integration MUST NOT prevent other integrations from initializing.
-
-An integration MUST NOT change the state of unrelated modules.
-
-15.4 Output hygiene
-
-Shell initialization MUST NOT emit unexpected output.
-
-Integrations MUST avoid:
-
-- Startup banners.
-- Unrequested informational messages.
-- Debug output.
-- Progress indicators.
-- Unhandled errors.
-- Unintended pipeline output in PowerShell.
-
-Diagnostics SHOULD be available through an explicit troubleshooting mechanism.
-
-16. Security Requirements
-
-External-tool integration MUST follow a conservative security model.
-
-Shell Config MUST NOT:
-
-- Download executable code during startup.
-- Execute remote scripts.
-- Install or update external tools.
-- Disable executable validation.
-- Execute commands from untrusted configuration paths.
-- Expose secrets through diagnostic output.
-- Modify system-wide configuration.
-- Require administrator privileges for ordinary initialization.
-- Introduce untrusted directories into privileged execution paths.
-
-Integration scripts MUST use trusted executable resolution and avoid unsafe command construction.
-
-External tools MUST be treated as independent executable dependencies, not trusted merely because they are optional.
-
-16.1 Initialization output
-
-Integrations MUST handle errors and output deliberately.
-
-An integration that evaluates generated shell code MUST verify that the source is the expected executable and that the interface is documented.
-
-It MUST NOT evaluate arbitrary content from untrusted paths or network sources.
-
-16.2 User configuration
-
-Integration code MUST NOT overwrite user-owned configuration.
-
-Any operation that modifies persistent files is outside the normal startup integration lifecycle and requires a separate, explicitly approved design.
-
-17. Platform Compatibility
-
-Integration support MUST account for platform-specific behavior.
-
-Environment| Integration considerations
-Linux| Native executable resolution, permissions, and shell-specific integration files
-macOS| System and user installation paths, executable resolution, and shell startup behavior
-Windows| Executable extensions, PowerShell command discovery, and native process behavior
-WSL| Linux shell behavior combined with Windows interoperability and PATH considerations
-MSYS2| POSIX compatibility environment and its own executable resolution behavior
-Git Bash| Bash compatibility and Windows executable interoperability
-
-These environments MUST NOT be treated as interchangeable.
-
-Each integration MUST declare the environments in which it has been tested.
-
-WSL, MSYS2, and Git Bash compatibility MUST be evaluated separately from native Windows and Linux compatibility.
-
-The authoritative shell and platform support classifications are maintained in "Shell and Platform Support" (./shell-support.md).
-
-An integration MUST NOT claim a supported environment until its required validation has been completed.
-
-18. Validation and Testing
-
-External-tool integrations require independent validation.
-
-18.1 Static validation
-
-Validate shell-specific source files with the appropriate native parser or syntax checker.
-
-Shell| Validation
-Bash| "bash -n"
-Zsh| "zsh -n"
-Fish| "fish --no-execute"
-PowerShell 7+| Native PowerShell parser validation
-Nushell| Native Nushell parser validation
-
-The CI environment MUST provide the corresponding shell runtime.
-
-Validation commands MUST be checked against the declared minimum supported shell versions.
-
-18.2 Integration validation
-
-Each integration SHOULD test:
-
-- Executable available and compatible.
-- Executable unavailable.
-- Executable available but incompatible.
-- Integration explicitly disabled.
-- Login shell execution where applicable.
-- Interactive shell execution.
-- Non-interactive shell execution.
-- Existing user-defined command conflicts.
-- Missing optional completion support.
-- Repeated initialization.
-- Failure isolation.
-- Missing required environment values.
-- Unexpected initialization output.
-
-18.3 Regression testing
-
-Tests MUST confirm that:
-
-- Native shell commands remain available.
-- Unrelated integrations continue working.
-- Startup does not perform installation or network operations.
-- Existing user configuration remains unchanged.
-- Missing optional tools do not break shell startup.
-- Initialization remains idempotent.
-- Non-interactive execution remains safe.
-- Integration failures do not corrupt unrelated shell state.
-
-18.4 Test isolation
-
-Integration tests MUST NOT modify the developer's real shell configuration or user-owned tool settings.
-
-Use temporary test environments and controlled executable fixtures where practical.
-
-Tests SHOULD cover both available and unavailable executable scenarios without depending on the developer's installed applications.
-
-18.5 Compatibility evidence
-
-Integration compatibility MUST be supported by validation evidence.
-
-Evidence SHOULD identify:
-
-- Shell and version.
-- Operating system and version.
-- Execution environment.
-- Integration and feature tested.
-- External tool and version.
-- Tests performed.
-- Known limitations.
-- Validation date.
-
-Passing syntax validation alone MUST NOT be considered proof of functional integration compatibility.
-
-19. Diagnostics
-
-Shell Config SHOULD provide a consistent way to inspect integration status.
-
-Diagnostics SHOULD be able to report:
-
-- Integration identifier.
-- Supported shell.
-- Detected platform.
-- Execution context.
-- Executable availability.
-- Detected executable path, where appropriate.
-- Version information when required.
-- Required capability status.
-- Initialization status.
-- Compatibility status.
-- Failure reason.
-
-Diagnostics MUST NOT expose secrets or unnecessary environment data.
-
-Normal shell startup MUST remain quiet unless the user explicitly enables diagnostic output.
-
-19.1 Diagnostic behavior
-
-Diagnostics SHOULD distinguish between:
-
-- Integration disabled.
-- Executable unavailable.
-- Unsupported executable version.
-- Required capability unavailable.
-- Unsupported shell.
-- Unsupported platform.
-- Initialization failure.
-- Successful initialization.
-
-A skipped optional integration MUST NOT automatically be reported as a shell startup failure.
-
-20. Architectural Constraints
-
-The following constraints are mandatory:
-
-1. External tools remain optional by default.
-2. Shell Config MUST NOT install or update tools.
-3. Native tool configuration remains outside Shell Config ownership.
-4. Integrations MUST support only explicitly declared shells and platforms.
-5. Executable discovery MUST use native shell mechanisms.
-6. Missing optional tools MUST NOT break startup.
-7. Integrations MUST NOT introduce unexpected startup output.
-8. No tool is an approved dependency solely because it is listed as an example.
-9. Integrations MUST use documented shell interfaces.
-10. All integrations MUST be independently validated.
-11. Each integration MUST preserve unrelated shell functionality.
-12. Integrations MUST respect the environment management requirements.
-13. Integrations MUST respect the startup lifecycle and execution context.
-14. Interactive-only features MUST NOT load in non-interactive execution.
-15. PowerShell support MUST target PowerShell 7+.
-16. Shell Config MUST remain focused on Bash, Zsh, Fish, PowerShell 7+, and Nushell.
-17. Integration failures MUST be isolated.
-18. Compatibility claims MUST be supported by validation evidence.
-
-21. Open Architectural Decisions
-
-The following decisions remain open and MUST be resolved before the corresponding implementation begins.
-
-Decision| Current position
-External-tool dependency baseline| Not established
-Required external tools| None established
-Approved optional integrations| Pending evaluation
-Minimum supported tool versions| Defined per integration when justified
-Integration enablement mechanism| Pending implementation design
-Integration diagnostics interface| Pending implementation design
-Completion strategy| Native shell mechanisms preferred
-Prompt integration strategy| Optional and user-configuration-aware
-Lazy-loading strategy| Evaluate per integration
-Integration module layout| Pending repository structure design
-Executable trust policy| Pending security requirements
-Integration validation matrix| Pending implementation planning
-
-These decisions MUST NOT be silently resolved through implementation assumptions.
-
-22. Acceptance Criteria
-
-This architecture document is ready for implementation when:
-
-- [ ] All five supported shells have defined integration boundaries.
-- [ ] External-tool installation and updates remain outside Shell Config.
-- [ ] Native tool configuration ownership is explicit.
-- [ ] Executable discovery uses native shell mechanisms.
-- [ ] Capability detection is required where integration behavior depends on it.
-- [ ] Missing optional tools are handled gracefully.
-- [ ] Integration failures are isolated.
-- [ ] Shell startup remains lightweight and quiet.
-- [ ] Integrations respect login, interactive, and non-interactive execution contexts.
-- [ ] Completion and prompt integrations follow shell-native mechanisms.
-- [ ] User-owned configuration is preserved.
-- [ ] Environment requirements align with Environment Management.
-- [ ] Startup requirements align with Startup Lifecycle.
-- [ ] Platform-specific behavior is documented.
-- [ ] Compatibility claims require validation evidence.
-- [ ] Testing and diagnostics requirements are defined.
-- [ ] No external tool is treated as an approved dependency without an explicit decision.
-
-23. References
-
-- "GNU Bash Manual" (https://www.gnu.org/software/bash/manual/)
-- "Zsh Documentation" (https://zsh.sourceforge.io/Doc/)
-- "Fish Documentation" (https://fishshell.com/docs/current/)
-- "PowerShell Documentation" (https://learn.microsoft.com/powershell/)
-- "Nushell Documentation" (https://www.nushell.sh/book/)
-
-24. Related Architecture Documents
-
-- "Architecture Overview" (./overview.md)
-- "Architecture" (./architecture.md)
-- "Shell and Platform Support" (./shell-support.md)
-- "Configuration Contract" (./configuration-contract.md)
-- "Environment Management" (./environment-management.md)
-- "Repository Boundaries" (./repository-boundaries.md)
-- "Module Design" (./module-design.md)
-- "Startup Lifecycle" (./startup-lifecycle.md)
+- [Architecture Overview](./overview.md)
+- [System Architecture](./architecture.md)
+- [Shell and Platform Support](./shell-support.md)
+- [Configuration Contract](./configuration-contract.md)
+- [Environment Management](./environment-management.md)
+- [Repository Boundaries](./repository-boundaries.md)
+- [Module Design](./module-design.md)
+- [Startup Lifecycle](./startup-lifecycle.md)
 
 ---
 
-<div align="center">Same workflow. Same muscle memory. Any OS.
+<div align="center">
 
-HETFS LTD. — Code for a Brighter Future
+**HETFS LTD. — Code for a Brighter Future**
+
+*Familiar workflows. Native shells. Across platforms.*
 
 </div>
