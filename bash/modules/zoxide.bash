@@ -18,19 +18,6 @@
 
 __hetfs_bash_load_zoxide() {
   # ---------------------------------------------------------------------------
-  # Local state
-  # ---------------------------------------------------------------------------
-
-  local zoxide_init
-  local native_status=0
-  local output
-  local directory
-  local answer
-  local count
-  local failed
-  local -a directories
-
-  # ---------------------------------------------------------------------------
   # Integration controls
   # ---------------------------------------------------------------------------
 
@@ -49,29 +36,47 @@ __hetfs_bash_load_zoxide() {
   fi
 
   # ---------------------------------------------------------------------------
-  # Native Bash integration
+  # Native integration ownership
   # ---------------------------------------------------------------------------
 
-  # Zoxide defines both z and zi. Initialize both only when neither name
-  # conflicts with an existing user definition.
-  if ! __hetfs_bash_can_define z ||
-     ! __hetfs_bash_can_define zi; then
-    # Existing user definitions intentionally take precedence.
+  local native_status=0
+  local zoxide_init
+
+  # In user mode, preserve both commands if either name is already defined.
+  # Do not invoke the ownership helper here: in hetfs mode it removes existing
+  # definitions, and initialization has not yet been validated.
+  if [[ ${__HETFS_BASH_CONFIG_PRECEDENCE:-user} == user ]] &&
+     { declare -F z >/dev/null 2>&1 ||
+       declare -F zi >/dev/null 2>&1 ||
+       alias z >/dev/null 2>&1 ||
+       alias zi >/dev/null 2>&1; }; then
     native_status=2
   else
+    # Generate initialization code before changing existing definitions.
     if ! zoxide_init="$(command zoxide init bash 2>/dev/null)" ||
        [[ -z $zoxide_init ]]; then
       printf >&2 \
         'HETFS Bash: unable to generate Zoxide initialization.\n'
       native_status=1
+
     elif ! printf '%s\n' "$zoxide_init" | command bash -n; then
       printf >&2 \
         'HETFS Bash: generated Zoxide initialization is invalid.\n'
       native_status=1
-    elif ! eval "$zoxide_init"; then
-      printf >&2 \
-        'HETFS Bash: Zoxide initialization failed.\n'
-      native_status=1
+
+    else
+      # Apply HETFS ownership only after successful generation and validation.
+      if ! __hetfs_bash_can_define z ||
+         ! __hetfs_bash_can_define zi; then
+        printf >&2 \
+          'HETFS Bash: unable to claim Zoxide command ownership.\n'
+        native_status=1
+
+      elif ! eval "$zoxide_init"; then
+        printf >&2 \
+          'HETFS Bash: Zoxide initialization failed.\n'
+        native_status=1
+      fi
     fi
   fi
 
@@ -196,7 +201,8 @@ __hetfs_bash_load_zoxide() {
   #   0 = initialization succeeded.
   #   2 = existing user definitions were intentionally preserved.
   #
-  # A generation, syntax-validation, or evaluation failure remains retryable.
+  # Generation, validation, ownership, and evaluation failures remain
+  # retryable.
   if (( native_status == 0 || native_status == 2 )); then
     __HETFS_BASH_ZOXIDE_LOADED=1
   fi
