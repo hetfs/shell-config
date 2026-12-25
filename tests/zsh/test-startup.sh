@@ -1,38 +1,61 @@
 # ---------------------------------------------------------------------------
-# Test 12: use the default Zsh configuration directory
+# Test 3: preserve explicit XDG values and ZDOTDIR
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 12: default Zsh configuration directory'
+printf '%s\n' 'Test 3: preserve explicit XDG values and ZDOTDIR'
 
-FALLBACK_DIR="$HOME_DIR/.config/zsh"
-mkdir -p "$FALLBACK_DIR"
-
-for module in \
-  editor.zsh \
-  options.zsh \
-  history.zsh \
-  completion.zsh \
-  prompt.zsh
-do
-  printf '# Test fixture: %s\n' "$module" > "$FALLBACK_DIR/$module"
-done
-
-cat > "$FALLBACK_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'fallback-directory-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
+EXPECTED_CONFIG_HOME="$TMP_DIR/custom-config"
+EXPECTED_CACHE_HOME="$TMP_DIR/custom-cache"
+EXPECTED_DATA_HOME="$TMP_DIR/custom-data"
+EXPECTED_STATE_HOME="$TMP_DIR/custom-state"
+EXPECTED_ZDOTDIR="$TMP_DIR/custom-zsh"
 
 env \
   HOME="$HOME_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/fallback-log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    unset ZDOTDIR
-
+  XDG_CONFIG_HOME="$EXPECTED_CONFIG_HOME" \
+  XDG_CACHE_HOME="$EXPECTED_CACHE_HOME" \
+  XDG_DATA_HOME="$EXPECTED_DATA_HOME" \
+  XDG_STATE_HOME="$EXPECTED_STATE_HOME" \
+  ZDOTDIR="$EXPECTED_ZDOTDIR" \
+  PATH="/usr/bin:/bin" \
+  EXPECTED_CONFIG_HOME="$EXPECTED_CONFIG_HOME" \
+  EXPECTED_CACHE_HOME="$EXPECTED_CACHE_HOME" \
+  EXPECTED_DATA_HOME="$EXPECTED_DATA_HOME" \
+  EXPECTED_STATE_HOME="$EXPECTED_STATE_HOME" \
+  EXPECTED_ZDOTDIR="$EXPECTED_ZDOTDIR" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
+  "$ZSH_BIN" -f -c '
     source "$HETFS_TEST_FILE"
 
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+    assert_equal() {
+      local name="$1"
+      local actual="$2"
+      local expected="$3"
+
+      if [[ "$actual" != "$expected" ]]; then
+        print -u2 -- "FAIL: $name"
+        print -u2 -- "  Expected: $expected"
+        print -u2 -- "  Actual:   $actual"
+        return 1
+      fi
+    }
+
+    assert_equal "XDG_CONFIG_HOME" \
+      "$XDG_CONFIG_HOME" "$EXPECTED_CONFIG_HOME"
+
+    assert_equal "XDG_CACHE_HOME" \
+      "$XDG_CACHE_HOME" "$EXPECTED_CACHE_HOME"
+
+    assert_equal "XDG_DATA_HOME" \
+      "$XDG_DATA_HOME" "$EXPECTED_DATA_HOME"
+
+    assert_equal "XDG_STATE_HOME" \
+      "$XDG_STATE_HOME" "$EXPECTED_STATE_HOME"
+
+    assert_equal "ZDOTDIR" \
+      "$ZDOTDIR" "$EXPECTED_ZDOTDIR"
+
+    assert_equal "PATH" "$PATH" "/usr/bin:/bin"
   '
 
-[[ "$(cat "$TMP_DIR/fallback-log")" == 'fallback-directory-loaded' ]]
-
-pass 'Zsh modules load from ~/.config/zsh when ZDOTDIR is unset.'
+pass 'Explicit XDG values and ZDOTDIR are preserved.'
