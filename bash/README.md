@@ -1,94 +1,170 @@
 # HETFS Shell Config: Bash
 
-Install, configure and validate the HETFS interactive Bash environment.
+Part of [HETFS Shell Config](../README.md). **Status: In progress.** This implementation has not been validated on all target platforms.
+
+An interactive Bash environment with modular configuration, safe initialization, and optional tool integrations.
 
 ## Requirements
 
-- Bash 4.4+ on Linux, macOS, WSL or MSYS
-- A home directory
+- Bash 4.4 or newer
+- Linux, macOS, WSL, or MSYS
+- `$HOME` set to a writable directory
 
-External tools are optional. Missing ones are skipped.
+External tools (`eza`, `fzf`, `zoxide`, `starship`, `git`, `docker`, `ssh`) are optional. Missing tools are detected and skipped; unrelated configuration is not affected.
+
+The macOS system Bash is 3.2 and is **not supported**. See [macOS](#macos) for upgrade instructions.
 
 ## Install
 
-Keep the repository in a stable location. Back up `~/.bashrc`, then add this line with your actual path:
+1. Place this repository in a stable location (for example, `~/dev/shell-config`).
+2. Back up your current Bash configuration:
+   ```bash
+   cp ~/.bashrc ~/.bashrc.backup
+   ```
+3. Add the following line to `~/.bashrc`, replacing `$HOME/dev/shell-config` with the actual path:
+   ```bash
+   source "$HOME/dev/shell-config/bash/.bashrc"
+   ```
+
+**Do not copy or symlink** the repository files into place. HETFS modules resolve paths relative to the sourced file, so copying breaks module loading.
+
+> **Note:** `bash/.bashrc` is the project's entry point, not your `~/.bashrc`. Your `~/.bashrc` sources the project's `.bashrc`.
+
+### Verify
+
+Open a new interactive shell and confirm the file loads without errors:
 
 ```bash
-source "$HOME/path/to/shell-config/bash/.bashrc"
+source ~/.bashrc && echo "loaded OK"
 ```
 
-Source the repository file directly. Don't copy or symlink it, because modules resolve relative to its path.
+If you see no output or an error, check:
+
+- Is `~/.bashrc` actually being read? On macOS, Terminal.app opens login shells, which read `~/.bash_profile` instead. If you use macOS Terminal, add the `source` line to `~/.bash_profile` or ensure it chains to `~/.bashrc`.
+- Is the path in the `source` line correct?
+- Are `HETFS_BASH_DISABLE` or `BASHRC_DISABLE` set in your environment?
 
 ### macOS
 
-The system Bash (3.2) is too old. With [Homebrew](https://brew.sh) installed, run as your normal user, without `sudo`:
+The macOS system Bash (3.2) is too old for this configuration. The setup script upgrades Bash via Homebrew and updates your login shell.
+
+Run it as your normal user — **do not use `sudo`**. From the repository root:
 
 ```bash
 bash scripts/macos/setup-bash.sh
 ```
 
-**This changes your system.** It installs or upgrades Bash, may use `sudo` to edit `/etc/shells`, updates your login profile (with a backup) and changes your login shell.
+The script:
 
-To switch back, run `chsh -s /bin/zsh`. Remove the `/etc/shells` entry and the `HETFS macOS Bash` profile block separately.
+- Installs or upgrades Bash via Homebrew
+- Adds the new Bash to `/etc/shells` (uses `sudo` for this step only)
+- Adds a `HETFS macOS Bash` block to your shell profile (backs up the original)
+- Changes your login shell with `chsh`
+
+**This modifies system state.** To reverse it:
+
+```bash
+chsh -s /bin/zsh   # or your previous shell
+```
+
+Then remove the `/etc/shells` entry for the Homebrew Bash path and delete the `HETFS macOS Bash` block from your shell profile.
 
 ## Customization
 
-Put your settings in `${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash`. It loads after HETFS modules and can override them.
+Put your overrides in:
+
+```text
+${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash
+```
+
+This file is optional. It loads **after** all HETFS modules, so its settings take precedence regardless of `HETFS_CONFIG_PRECEDENCE`.
+
+Example:
+
+```bash
+# Override the editor
+export EDITOR=vim
+
+# Add a personal alias
+alias ll='eza -la'
+```
 
 ## Controls
 
-Set these before sourcing `.bashrc`. Any non-empty value enables a disable or preserve control.
+Set these in `~/.bashrc` **before** the HETFS `source` line. Any non-empty value enables the control.
 
 | Variable | Effect |
 |---|---|
-| `HETFS_BASH_DISABLE` or `BASHRC_DISABLE` | Skip HETFS setup |
-| `HETFS_CONFIG_PRECEDENCE` | `user` (default) keeps existing aliases and functions; `hetfs` replaces them |
-| `HETFS_EDITOR_OVERRIDE` | Choose the editor |
-| `HETFS_BASH_DISABLE_{EZA,FZF,ZOXIDE,STARSHIP}` | Disable an integration |
+| `HETFS_BASH_DISABLE` or `BASHRC_DISABLE` | Skip HETFS setup entirely (equivalent — either disables) |
+| `HETFS_CONFIG_PRECEDENCE` | `user` (default): preserve existing aliases and functions; `hetfs`: HETFS definitions replace existing ones |
+| `HETFS_EDITOR_OVERRIDE` | Set the editor |
+| `HETFS_BASH_DISABLE_EZA`, `_FZF`, `_ZOXIDE`, `_STARSHIP` | Disable an individual tool integration |
 | `HETFS_BASH_DISABLE_PROMPT` | Disable the native fallback prompt |
-| `HETFS_BASH_PRESERVE_PROMPT` | Keep an existing prompt |
+| `HETFS_BASH_PRESERVE_PROMPT` | Keep whatever prompt is already defined |
 
 ## Features
 
-- **Environment:** XDG defaults, user and Homebrew paths, platform detection.
-- **History:** 100,000 entries in memory, 200,000 on disk; existing values are preserved.
-- **Aliases:** listing (eza with fallbacks), Git, Docker and SSH.
-- **Integrations:** fzf, zoxide, and Starship with a native fallback prompt.
+| Area | Included |
+|---|---|
+| Environment | XDG defaults, user-local and Homebrew paths, platform detection |
+| History | 100,000 entries in memory, 200,000 on disk; existing user values are preserved |
+| Aliases | File listing (`eza` with fallback), Git, Docker, SSH |
+| Integrations | fzf, zoxide, Starship — each optional; native fallback prompt when Starship is absent |
 
-Review Docker removal aliases before using them.
+⚠ **Docker removal aliases** — before use, review the aliases in `bash/modules/`. Deletion aliases are not reversible.
 
-## Module Rules
+## Uninstall
 
-- One responsibility per `.bash` file in `bash/modules/`.
-- Check dependencies before use.
-- No installation, network access or directory creation at startup.
-- Safe to source repeatedly and respects configuration ownership.
+1. Remove the HETFS `source` line from `~/.bashrc` (or `~/.bash_profile` on macOS Terminal).
+2. Optionally delete `${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash`.
+3. On macOS, run `chsh -s /bin/zsh` and remove the setup-script changes as described in [macOS](#macos).
 
-## Validation
+HETFS itself modifies no system files; the macOS setup script is the only exception.
 
-Run from the repository root.
+## Development
+
+### Module rules
+
+Contributors adding or modifying modules must follow these rules:
+
+- One responsibility per `.bash` file in `bash/modules/`
+- Check dependencies before using them
+- No installation, network access, or directory creation during startup
+- Safe to source repeatedly
+- Respect the ownership contract — see [Repository Boundaries](../docs/architecture/repository-boundaries.md)
+
+### Validation
+
+`shellcheck` must be installed locally. Run from the repository root:
 
 ```bash
-(
-  failed=0
-  for f in bash/.bashrc bash/modules/*.bash scripts/macos/setup-bash.sh; do
-    bash -n "$f" || { echo "FAIL: $f" >&2; failed=1; }
-  done
-  shellcheck --shell=bash bash/.bashrc bash/modules/*.bash \
-    scripts/macos/setup-bash.sh tests/bash/test-startup.sh || failed=1
-  bash tests/bash/test-startup.sh || failed=1
-  exit "$failed"
-)
+set -euo pipefail
+
+for f in bash/.bashrc bash/modules/*.bash scripts/macos/setup-bash.sh; do
+  bash -n "$f"
+done
+
+shellcheck --shell=bash \
+  bash/.bashrc \
+  bash/modules/*.bash \
+  scripts/macos/setup-bash.sh \
+  tests/bash/test-startup.sh
+
+bash tests/bash/test-startup.sh
 ```
+
+All three steps must pass. `bash -n` checks syntax, `shellcheck` performs static analysis, and `test-startup.sh` exercises runtime startup behavior.
+
+## Known issues
+
+- **Configuration precedence conflict:** `local.bash` overrides HETFS definitions even when `HETFS_CONFIG_PRECEDENCE=hetfs`. This contradicts the ownership policy in the [Configuration Contract](../docs/architecture/configuration-contract.md). Tracked as an open issue.
+- **Startup test 10** asserts the current (incorrect) precedence behavior and must be updated when the precedence issue is fixed.
+- **macOS setup script** has not been validated on macOS. Review the script before running it.
 
 ## References
 
-- [Configuration Contract](../docs/architecture/configuration-contract.md) (Proposed)
-- [Startup Lifecycle](../docs/architecture/startup-lifecycle.md) (Proposed)
+- [Root README](../README.md)
+- [Configuration Contract](../docs/architecture/configuration-contract.md) — **Proposed**
+- [Startup Lifecycle](../docs/architecture/startup-lifecycle.md) — **Proposed**
 - [Repository Boundaries](../docs/architecture/repository-boundaries.md)
-
-## Unresolved
-
-- `local.bash` overrides HETFS even under `hetfs` precedence, which conflicts with the ownership policy.
-- Startup test 10 expects that override and needs revisiting with the fix.
-- The macOS setup script needs testing on macOS.
+- [Feature Parity](../docs/PARITY.md)
