@@ -2,54 +2,71 @@
 
 Defines the guarantees every shell implementation gives its users.
 
-**Status:** Proposed. MUST and MUST NOT mark requirements, not verified behavior.
+**Status:** Proposed. MUST and MUST NOT describe requirements, not verified behavior.
 
 ## Ownership
 
-Shell Config MUST NOT silently modify or delete configuration owned by the user, an application or the platform. Using a file does not transfer ownership. See [Repository Boundaries](./repository-boundaries.md).
+| Layer | Owner | Rule |
+|---|---|---|
+| Managed modules | HETFS | Maintained by the project |
+| Existing definitions and settings | User | Preserved by default |
+| `local.bash`, `local.zsh` | User | MUST NOT be overwritten or regenerated |
+
+Shell Config MUST NOT silently modify configuration owned by a user, application, or platform.
+
+Using a user-owned file does not transfer ownership to HETFS.
 
 ## Precedence
 
-`HETFS_CONFIG_PRECEDENCE` governs alias and function conflicts. It is set before affected modules load.
+`HETFS_CONFIG_PRECEDENCE` governs only aliases and functions that exist before HETFS modules load.
 
 | Value | Behavior |
 |---|---|
-| `user` or unset | Keep user definitions |
-| `hetfs` | HETFS definitions replace conflicts |
+| `user` or unset | Keep existing definitions |
+| `hetfs` | Replace conflicts |
 | Invalid | Warn and use `user` |
 
-It does not govern environment variables or stop HETFS names from shadowing executables.
+The setting does not govern environment variables, shell options, or the final local configuration stage.
+
+The local configuration file loads after all HETFS modules and overrides their definitions under either precedence value.
+
+- Bash: `${XDG_CONFIG_HOME:-$HOME/.config}/bash/local.bash`
+- Zsh: `${ZDOTDIR:-$HOME/.config/zsh}/local.zsh`
+
+A missing local file is skipped silently. A local file that fails to load MUST be reported.
 
 ## Startup
 
 Startup MUST NOT:
 
-- Install, update, download or deploy.
+- Install, update, download, or deploy software or configuration.
 - Create configuration directories.
 - Require network access or elevated privileges.
-- Modify persistent application or system settings.
+- Change persistent application or system settings.
 
-Non-interactive sessions MUST NOT load interactive features or print unexpected output. Scripts MUST NOT depend on interactive setup.
+Non-interactive sessions MUST NOT load interactive features or print unexpected output.
+
+Scripts MUST NOT depend on interactive setup.
 
 ## Failures
 
-- A required failure MUST be reported.
-- An optional failure MUST NOT block unrelated configuration.
-- A missing optional tool is skipped quietly.
-- Messages MUST NOT expose secrets, and exit statuses are preserved.
+- Required failures MUST be reported.
+- Optional failures MUST NOT block unrelated configuration.
+- Missing optional tools MUST be skipped quietly.
+- Messages MUST NOT expose secrets.
+- Diagnostics MUST NOT change the exit status of unrelated commands.
 
 ## Deployment
 
-Any deployment tool MUST write only declared Shell Config assets, check for conflicts first, never silently overwrite unmanaged or modified files, and document recovery.
+Deployment MUST:
 
-## Unresolved
-
-- Whether `local.bash`, which loads last, may override `hetfs` precedence.
-- Whether `setup-zsh.sh` counts as deployment and meets the rules above.
+- Write only declared HETFS-owned assets.
+- Check for conflicts before modifying existing files.
+- Never silently overwrite unmanaged or modified files.
+- Never overwrite or regenerate user-owned local configuration files.
+- Document recovery procedures for deployment failures.
 
 ## Related documents
 
 - [Startup Lifecycle](./startup-lifecycle.md)
-- [Module Design](./module-design.md)
-- [Environment Management](./environment-management.md)
-- [External Tool Integration](./external-tool-integration.md)
+- [Repository Boundaries](./repository-boundaries.md)
