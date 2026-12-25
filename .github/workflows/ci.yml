@@ -133,7 +133,8 @@ jobs:
           files=(
             bash/.bashrc
             bash/modules/*.bash
-            tests/zsh/test-*.sh
+            tests/bash/*.sh
+            tests/zsh/*.sh
           )
 
           if (( ${#files[@]} == 0 )); then
@@ -141,10 +142,34 @@ jobs:
             exit 1
           fi
 
+          for file in "${files[@]}"; do
+            echo "Checking: $file"
+          done
+
           shellcheck \
             --shell=bash \
             --severity=warning \
             "${files[@]}"
+
+      # -----------------------------------------------------------------
+      # Bash startup tests
+      # -----------------------------------------------------------------
+
+      - name: Run Bash startup tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test_file="tests/bash/test-startup.sh"
+
+          if [[ ! -f "$test_file" ]]; then
+            echo "::error::Bash startup test suite not found: $test_file"
+            exit 1
+          fi
+
+          echo "Running: $test_file"
+
+          bash "$test_file"
 
       # -----------------------------------------------------------------
       # Zsh startup tests
@@ -182,4 +207,5 @@ jobs:
           echo "  - Bash syntax"
           echo "  - Zsh syntax"
           echo "  - ShellCheck"
+          echo "  - Bash startup regression tests"
           echo "  - Zsh startup regression tests"
