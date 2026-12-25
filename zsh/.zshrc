@@ -20,7 +20,7 @@
 () {
   local module
   local module_file
-  local config_dir="${ZDOTDIR:-$HOME}"
+  local config_dir="${ZDOTDIR:-$HOME/.config/zsh}"
 
   local -a required_modules=(
     editor.zsh
@@ -96,4 +96,4 @@
   typeset -g _HETFS_ZSHRC_INITIALIZED=1
 
   return 0
-}
+  }
