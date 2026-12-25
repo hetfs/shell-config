@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 OWNERSHIP="$ROOT/bash/modules/ownership.bash"
+ENVIRONMENT="$ROOT/bash/modules/environment.bash"
 BASHRC="$ROOT/bash/.bashrc"
 
 TMP_DIR="$(mktemp -d)"
@@ -42,6 +43,19 @@ run_interactive_bash() {
   HOME="$local_config_home" \
     XDG_CONFIG_HOME="$local_config_dir" \
     bash --noprofile --norc -ic "$1"
+}
+
+run_environment() {
+  env -i "PATH=${PATH-}" "$@" \
+    bash --noprofile --norc -c '
+      source "$1"
+
+      printf "%s\n" \
+        "${XDG_CONFIG_HOME-<unset>}" \
+        "${XDG_DATA_HOME-<unset>}" \
+        "${XDG_STATE_HOME-<unset>}" \
+        "${XDG_CACHE_HOME-<unset>}"
+    ' _ "$ENVIRONMENT"
 }
 
 printf '%s\n' 'HETFS Bash startup tests'
@@ -293,6 +307,131 @@ if run_interactive_bash "
   fi
 else
   fail 'local configuration failure blocks startup or prevents cleanup'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 13: absolute XDG paths
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 13: absolute XDG paths'
+
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_CONFIG_HOME=/custom/config \
+    XDG_DATA_HOME=/custom/data \
+    XDG_STATE_HOME=/custom/state \
+    XDG_CACHE_HOME=/custom/cache
+)"
+
+expected="$(printf '%s\n' \
+  /custom/config \
+  /custom/data \
+  /custom/state \
+  /custom/cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'absolute XDG paths are preserved'
+else
+  fail 'absolute XDG paths are preserved'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 14: relative XDG paths
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 14: relative XDG paths'
+
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_CONFIG_HOME=relative/config \
+    XDG_DATA_HOME=relative/data \
+    XDG_STATE_HOME=relative/state \
+    XDG_CACHE_HOME=relative/cache
+)"
+
+expected="$(printf '%s\n' \
+  /tmp/hetfs-xdg-home/.config \
+  /tmp/hetfs-xdg-home/.local/share \
+  /tmp/hetfs-xdg-home/.local/state \
+  /tmp/hetfs-xdg-home/.cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'relative XDG paths fall back to absolute defaults'
+else
+  fail 'relative XDG paths fall back to absolute defaults'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 15: unset and empty XDG values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 15: unset and empty XDG values'
+
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_DATA_HOME= \
+    XDG_CACHE_HOME=
+)"
+
+expected="$(printf '%s\n' \
+  /tmp/hetfs-xdg-home/.config \
+  /tmp/hetfs-xdg-home/.local/share \
+  /tmp/hetfs-xdg-home/.local/state \
+  /tmp/hetfs-xdg-home/.cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'unset and empty XDG values use absolute defaults'
+else
+  fail 'unset and empty XDG values use absolute defaults'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 16: missing HOME preserves explicitly configured values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 16: missing HOME with configured XDG values'
+
+actual="$(
+  run_environment \
+    XDG_CONFIG_HOME=relative/config \
+    XDG_DATA_HOME=relative/data \
+    XDG_STATE_HOME=relative/state \
+    XDG_CACHE_HOME=relative/cache
+)"
+
+expected="$(printf '%s\n' \
+  relative/config \
+  relative/data \
+  relative/state \
+  relative/cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'missing HOME does not fabricate or rewrite XDG values'
+else
+  fail 'missing HOME does not fabricate or rewrite XDG values'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 17: missing HOME and unset XDG values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 17: missing HOME with unset XDG values'
+
+actual="$(run_environment)"
+
+expected="$(printf '%s\n' \
+  '<unset>' \
+  '<unset>' \
+  '<unset>' \
+  '<unset>')"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'missing HOME leaves unset XDG values undefined'
+else
+  fail 'missing HOME leaves unset XDG values undefined'
 fi
 
 # ---------------------------------------------------------------------------
