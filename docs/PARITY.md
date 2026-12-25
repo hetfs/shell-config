@@ -1,13 +1,12 @@
-
 # Bash and Zsh Feature Parity
 
-Records where Bash and Zsh should behave alike, where they differ, and what remains to be verified.
+Records where Bash and Zsh should behave alike, where they differ, and what remains to be implemented or verified.
 
 Parity means predictable behavior, not identical code. Status describes source implementation, not test results.
 
 - **Implemented:** present in source.
-- **Intentional:** an accepted difference.
-- **Pending:** needs implementation or verification.
+- **Intentional:** an accepted difference between shells.
+- **Pending:** implementation or verification remains outstanding.
 
 ## Features
 
@@ -17,9 +16,9 @@ Parity means predictable behavior, not identical code. Status describes source i
 | Non-interactive startup | `.bashrc` returns early | `.zshenv` still applies | Intentional |
 | Disable control | `HETFS_BASH_DISABLE`, `BASHRC_DISABLE` | `HETFS_ZSH_DISABLE` | Implemented |
 | Repeat guard | None | `_HETFS_ZSHRC_INITIALIZED` | Intentional |
-| Precedence setting | `user` default, `hetfs` optional | Same | Pending |
-| Local overrides | `local.bash` | `local.zsh` pending | Pending |
-| XDG and user `PATH` | Modules; relative XDG values accepted | `.zshenv`; relative XDG values rejected | Pending |
+| Definition precedence | `HETFS_CONFIG_PRECEDENCE`: `user` or `hetfs` | Existing user functions are preserved; equivalent setting not implemented | Pending |
+| Local configuration | `local.bash`, loaded last | `local.zsh`, loaded last | Implemented |
+| XDG and user `PATH` | Absolute XDG paths; personal `PATH` integration | Absolute XDG paths; personal `PATH` integration | Implemented |
 | Platform and Homebrew detection | Present | Not required | Intentional |
 | Editor selection | Native module | Native module | Pending |
 | Automatic `cd` | `autocd` | `AUTO_CD` | Pending |
@@ -32,32 +31,42 @@ Parity means predictable behavior, not identical code. Status describes source i
 | Fallback prompt | Native | Native | Implemented |
 | Plugins | None | Optional, see Zsh docs | Intentional |
 
-Ownership and precedence: [Configuration Contract](./architecture/configuration-contract.md).
+Ownership and precedence rules are defined in the [Configuration Contract](./architecture/configuration-contract.md).
 
 ## Validation
 
 Tests exist in `tests/bash/` and `tests/zsh/`. Source implementation and test coverage must be evaluated separately.
 
+Current automated startup coverage includes:
+
+- Bash definition precedence, startup isolation, disable behavior, and local configuration handling.
+- Bash XDG defaults, absolute-path preservation, relative-path fallback, and missing-`HOME` behavior.
+- Zsh startup isolation, module loading, optional and required module failures, and repeat initialization.
+- Zsh local configuration loading, override behavior, load order, and failure diagnostics.
+- Zsh XDG defaults, explicit-value preservation, and `PATH` behavior.
+
+The current test suites report 17 passing Bash startup tests and 17 passing Zsh startup tests.
+
 Before either shell is considered stable, verify:
 
+- Equivalent definition-precedence behavior across both shells.
 - Required and optional module failures.
-- Ownership precedence and repeated sourcing.
-- Local configuration loading and override behavior.
+- Deployment ownership and preservation of user-owned files.
 - Editor, history, completion, and prompt behavior.
 - Integrations and Zsh plugins, including missing dependencies.
+- Relative XDG path regression coverage in Zsh.
 - Every claimed platform.
 
 ## Remaining ownership work
 
-- Add `${ZDOTDIR:-$HOME/.config/zsh}/local.zsh`, loaded after the fallback prompt.
-- Test both precedence values, local overrides, and missing or failing local files in both shells.
-- Check that `setup-zsh.sh` never overwrites local files.
-- Verify that Bash local configuration remains the final loading stage.
-- Align the `.zshrc` module-directory fallback with `${ZDOTDIR:-$HOME/.config/zsh}`.
+- Verify that `setup-zsh.sh` never overwrites or regenerates user-owned local configuration.
+- Complete equivalent definition-precedence behavior in Zsh and add regression tests.
+- Verify deployment conflict handling and recovery behavior.
 
 ## Other remaining work
 
-- Reject relative XDG values in Bash and add a regression test.
+- Add Zsh regression tests for relative XDG values across all four XDG Base Directory variables.
+- Review general-function modules and complete the remaining editor, completion, integration, and platform validation.
 
 ## Related documents
 
