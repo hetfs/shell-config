@@ -92,7 +92,7 @@ env \
   XDG_DATA_HOME="$TMP_DIR/custom-data" \
   XDG_STATE_HOME="$TMP_DIR/custom-state" \
   ZDOTDIR="$TMP_DIR/custom-zsh" \
-  PATH="$HOME_DIR/.local/bin:/usr/bin:/bin" \
+  PATH="/usr/bin:/bin" \
   HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
   "$ZSH_BIN" -f -c '
     source "$HETFS_TEST_FILE"
