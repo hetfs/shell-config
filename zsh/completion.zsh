@@ -47,15 +47,21 @@
 
   autoload -Uz compinit
 
+  # Ignore insecure completion directories and files.
+  #
+  # This prevents compinit from prompting for interactive confirmation.
+  # Insecure entries are excluded rather than trusted or loaded.
+  #
   # Use an existing writable XDG cache directory. Never create directories
   # during shell startup.
+
   if [[ -n ${XDG_CACHE_HOME-} &&
         -d "$XDG_CACHE_HOME/zsh" &&
         -w "$XDG_CACHE_HOME/zsh" ]]; then
-    compinit -d "$XDG_CACHE_HOME/zsh/zcompdump" || return 1
+    compinit -i -d "$XDG_CACHE_HOME/zsh/zcompdump" || return 1
   else
     # Disable dump-file usage when the cache directory is unavailable.
-    compinit -D || return 1
+    compinit -i -D || return 1
   fi
 
   # Mark completion initialized only after successful initialization.
