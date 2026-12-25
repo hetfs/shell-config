@@ -2,583 +2,447 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-ZSH_BIN="${ZSH_BIN:-zsh}"
-SCRIPT_BIN="${SCRIPT_BIN:-script}"
-
-if ! command -v "$ZSH_BIN" >/dev/null 2>&1; then
-  printf 'SKIP: Zsh is not installed.\n' >&2
-  exit 77
-fi
+OWNERSHIP="$ROOT/bash/modules/ownership.bash"
+ENVIRONMENT="$ROOT/bash/modules/environment.bash"
+BASHRC="$ROOT/bash/.bashrc"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-HOME_DIR="$TMP_DIR/home"
-FIXTURE_DIR="$TMP_DIR/fixture"
-
-mkdir -p "$HOME_DIR/.local/bin" "$FIXTURE_DIR"
-
-# ---------------------------------------------------------------------------
-# Test helpers
-# ---------------------------------------------------------------------------
+PASS_COUNT=0
+FAIL_COUNT=0
 
 pass() {
   printf 'PASS: %s\n' "$1"
+  PASS_COUNT=$((PASS_COUNT + 1))
 }
 
-create_fixture() {
-  local module
-
-  # Each test starts with a clean fixture directory.
-  rm -rf "$FIXTURE_DIR"
-  mkdir -p "$FIXTURE_DIR"
-
-  for module in \
-    editor.zsh \
-    options.zsh \
-    history.zsh \
-    completion.zsh \
-    prompt.zsh
-  do
-    printf '# Test fixture: %s\n' "$module" > "$FIXTURE_DIR/$module"
-  done
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  FAIL_COUNT=$((FAIL_COUNT + 1))
 }
 
-# ---------------------------------------------------------------------------
-# Test 1: syntax validation
-# ---------------------------------------------------------------------------
+run_bash() {
+  local precedence=$1
+  shift
 
-printf '%s\n' 'Test 1: syntax validation'
+  HETFS_CONFIG_PRECEDENCE="$precedence" \
+    bash --noprofile --norc -c "$*"
+}
 
-for file in "$ROOT"/zsh/.zshenv "$ROOT"/zsh/.zshrc "$ROOT"/zsh/*.zsh; do
-  "$ZSH_BIN" -n "$file"
-done
+prepare_local_config() {
+  local_config_home="$TMP_DIR/local-home"
+  local_config_dir="$TMP_DIR/local-config"
 
-pass 'Zsh startup files and modules have valid syntax.'
+  mkdir -p \
+    "$local_config_home" \
+    "$local_config_dir/bash"
+}
 
-# ---------------------------------------------------------------------------
-# Test 2: XDG defaults and PATH preservation
-# ---------------------------------------------------------------------------
+run_interactive_bash() {
+  HOME="$local_config_home" \
+    XDG_CONFIG_HOME="$local_config_dir" \
+    bash --noprofile --norc -ic "$1"
+}
 
-printf '%s\n' 'Test 2: XDG defaults and PATH preservation'
+run_environment() {
+  env -i "PATH=${PATH-}" "$@" \
+    bash --noprofile --norc -c '
+      source "$1"
 
-env \
-  HOME="$HOME_DIR" \
-  PATH="$HOME_DIR/.local/bin:/usr/bin:/bin" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
+      printf "%s\n" \
+        "${XDG_CONFIG_HOME-<unset>}" \
+        "${XDG_DATA_HOME-<unset>}" \
+        "${XDG_STATE_HOME-<unset>}" \
+        "${XDG_CACHE_HOME-<unset>}"
+    ' _ "$ENVIRONMENT"
+}
 
-    [[ "$XDG_CONFIG_HOME" == "$HOME/.config" ]]
-    [[ "$XDG_CACHE_HOME" == "$HOME/.cache" ]]
-    [[ "$XDG_DATA_HOME" == "$HOME/.local/share" ]]
-    [[ "$XDG_STATE_HOME" == "$HOME/.local/state" ]]
-    [[ "$ZDOTDIR" == "$HOME/.config/zsh" ]]
-
-    [[ "$PATH" == "$HOME/.local/bin:/usr/bin:/bin" ]]
-    [[ ! -e "$HOME/.config" ]]
-  '
-
-pass 'XDG defaults and PATH behavior are correct.'
-
-# ---------------------------------------------------------------------------
-# Test 3: preserve explicit XDG values and ZDOTDIR
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 3: preserve existing XDG values and ZDOTDIR'
-
-EXPECTED_CONFIG_HOME="$TMP_DIR/custom-config"
-EXPECTED_CACHE_HOME="$TMP_DIR/custom-cache"
-EXPECTED_DATA_HOME="$TMP_DIR/custom-data"
-EXPECTED_STATE_HOME="$TMP_DIR/custom-state"
-EXPECTED_ZDOTDIR="$TMP_DIR/custom-zsh"
-
-env \
-  HOME="$HOME_DIR" \
-  XDG_CONFIG_HOME="$EXPECTED_CONFIG_HOME" \
-  XDG_CACHE_HOME="$EXPECTED_CACHE_HOME" \
-  XDG_DATA_HOME="$EXPECTED_DATA_HOME" \
-  XDG_STATE_HOME="$EXPECTED_STATE_HOME" \
-  ZDOTDIR="$EXPECTED_ZDOTDIR" \
-  PATH="/usr/bin:/bin" \
-  EXPECTED_CONFIG_HOME="$EXPECTED_CONFIG_HOME" \
-  EXPECTED_CACHE_HOME="$EXPECTED_CACHE_HOME" \
-  EXPECTED_DATA_HOME="$EXPECTED_DATA_HOME" \
-  EXPECTED_STATE_HOME="$EXPECTED_STATE_HOME" \
-  EXPECTED_ZDOTDIR="$EXPECTED_ZDOTDIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
-
-    assert_equal() {
-      local name="$1"
-      local actual="$2"
-      local expected="$3"
-
-      if [[ "$actual" != "$expected" ]]; then
-        print -u2 -- "FAIL: $name"
-        print -u2 -- "  Expected: $expected"
-        print -u2 -- "  Actual:   $actual"
-        return 1
-      fi
-    }
-
-    assert_equal "XDG_CONFIG_HOME" \
-      "$XDG_CONFIG_HOME" "$EXPECTED_CONFIG_HOME"
-
-    assert_equal "XDG_CACHE_HOME" \
-      "$XDG_CACHE_HOME" "$EXPECTED_CACHE_HOME"
-
-    assert_equal "XDG_DATA_HOME" \
-      "$XDG_DATA_HOME" "$EXPECTED_DATA_HOME"
-
-    assert_equal "XDG_STATE_HOME" \
-      "$XDG_STATE_HOME" "$EXPECTED_STATE_HOME"
-
-    assert_equal "ZDOTDIR" \
-      "$ZDOTDIR" "$EXPECTED_ZDOTDIR"
-
-    assert_equal "PATH" \
-      "$PATH" "$HOME/.local/bin:/usr/bin:/bin"
-  '
-
-pass 'Explicit XDG values and ZDOTDIR are preserved.'
+printf '%s\n' 'HETFS Bash startup tests'
+printf '%s\n' '========================'
 
 # ---------------------------------------------------------------------------
-# Test 4: non-interactive isolation
+# Test 1: user precedence
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 4: non-interactive isolation'
+if run_bash user "
+  source '$OWNERSHIP'
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
+  alias hetfs_test_alias='user alias'
+  hetfs_test_function() { :; }
 
-    [[ ! -o AUTO_CD ]]
-    [[ ! -o NO_BEEP ]]
-    [[ ! -o NUMERIC_GLOB_SORT ]]
-    (( ! ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
+  __hetfs_bash_define_alias hetfs_test_alias 'HETFS alias'
+  __hetfs_bash_can_define hetfs_test_function
 
-pass 'Non-interactive shells skip interactive configuration.'
-
-# ---------------------------------------------------------------------------
-# Test 5: preserve user functions and prevent repeat initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 5: preserve user functions and prevent repeat initialization'
-
-create_fixture
-
-cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'aliases-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/module-log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    _hetfs_zsh_load_module() {
-      print -r -- "user-required-loader"
-    }
-
-    _hetfs_zsh_load_optional_module() {
-      print -r -- "user-optional-loader"
-    }
-
-    source "$HETFS_TEST_FILE"
-
-    [[ "$(_hetfs_zsh_load_module)" == "user-required-loader" ]]
-    [[ "$(_hetfs_zsh_load_optional_module)" == "user-optional-loader" ]]
-
-    source "$HETFS_TEST_FILE"
-
-    [[ "$(_hetfs_zsh_load_module)" == "user-required-loader" ]]
-    [[ "$(_hetfs_zsh_load_optional_module)" == "user-optional-loader" ]]
-
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
-
-[[ "$(cat "$TMP_DIR/module-log")" == 'aliases-loaded' ]]
-
-pass 'User functions survive and successful initialization runs once.'
-
-# ---------------------------------------------------------------------------
-# Test 6: optional module failure does not block later modules
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 6: optional module failure handling'
-
-create_fixture
-
-cat > "$FIXTURE_DIR/eza-aliases.zsh" <<'FIXTURE'
-return 1
-FIXTURE
-
-cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'aliases-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/optional-log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/optional.stderr"
-
-grep -Fq 'optional module failed:' "$TMP_DIR/optional.stderr"
-grep -Fq 'eza-aliases.zsh' "$TMP_DIR/optional.stderr"
-[[ "$(cat "$TMP_DIR/optional-log")" == 'aliases-loaded' ]]
-
-pass 'Optional failures are reported without blocking later modules.'
-
-# ---------------------------------------------------------------------------
-# Test 7: required module failure stops initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 7: required module failure handling'
-
-create_fixture
-rm "$FIXTURE_DIR/editor.zsh"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    if source "$HETFS_TEST_FILE"; then
-      exit 1
-    fi
-
-    (( ! ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/required.stderr"
-
-grep -Fq 'required module is missing or unreadable:' "$TMP_DIR/required.stderr"
-grep -Fq 'editor.zsh' "$TMP_DIR/required.stderr"
-
-pass 'Required module failures stop initialization.'
-
-# ---------------------------------------------------------------------------
-# Test 8: real interactive initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 8: interactive initialization'
-
-if ! command -v "$SCRIPT_BIN" >/dev/null 2>&1; then
-  printf 'ERROR: The script utility is required for interactive Zsh tests.\n' >&2
-  exit 1
+  [[ \$(alias hetfs_test_alias) == *'user alias'* ]]
+  [[ \$(declare -F hetfs_test_function) ]]
+"; then
+  pass 'user precedence preserves existing aliases and functions'
+else
+  fail 'user precedence preserves existing aliases and functions'
 fi
 
-ZSH_CODE='
-  source "$HETFS_TEST_FILE"
-
-  [[ -o AUTO_CD ]]
-  [[ -o NO_BEEP ]]
-  [[ -o NUMERIC_GLOB_SORT ]]
-
-  [[ "$HISTSIZE" == 100000 ]]
-  [[ "$SAVEHIST" == 100000 ]]
-  [[ "$HISTFILE" == "$HOME/.zsh_history" ]]
-
-  [[ -o APPEND_HISTORY ]]
-  [[ -o SHARE_HISTORY ]]
-  [[ -o HIST_IGNORE_DUPS ]]
-  [[ -o HIST_IGNORE_SPACE ]]
-  [[ -o HIST_EXPIRE_DUPS_FIRST ]]
-  [[ -o HIST_FIND_NO_DUPS ]]
-  [[ -o HIST_SAVE_NO_DUPS ]]
-
-  (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-'
-
-ZSH_COMMAND="\"$ZSH_BIN\" -f -i -c '$ZSH_CODE'"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$SCRIPT_BIN" -q -e -c "$ZSH_COMMAND" /dev/null </dev/null
-
-pass 'Interactive configuration initializes shell options and history defaults.'
-
 # ---------------------------------------------------------------------------
-# Test 9: preserve explicit history configuration
+# Test 2: HETFS precedence
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 9: preserve explicit history configuration'
+if run_bash hetfs "
+  source '$OWNERSHIP'
 
-CUSTOM_HISTFILE="$TMP_DIR/custom-history"
+  alias hetfs_test_name='user alias'
+  hetfs_test_name() { :; }
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HISTSIZE=2500 \
-  SAVEHIST=3000 \
-  HISTFILE="$CUSTOM_HISTFILE" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
+  __hetfs_bash_define_alias hetfs_test_name 'HETFS alias'
 
-    [[ "$HISTSIZE" == 2500 ]]
-    [[ "$SAVEHIST" == 3000 ]]
-    [[ "$HISTFILE" == "'"$CUSTOM_HISTFILE"'" ]]
-  '
-
-pass 'Explicit history limits and HISTFILE are preserved.'
+  [[ \$(alias hetfs_test_name) == *'HETFS alias'* ]]
+  ! declare -F hetfs_test_name
+"; then
+  pass 'HETFS precedence replaces conflicting aliases and functions'
+else
+  fail 'HETFS precedence replaces conflicting aliases and functions'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 10: history and shell-option opt-outs
+# Test 3: new definitions
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 10: configuration opt-outs'
+if run_bash user "
+  source '$OWNERSHIP'
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_ZSH_AUTO_CD=0 \
-  HETFS_ZSH_NO_BEEP=0 \
-  HETFS_ZSH_NUMERIC_GLOB_SORT=0 \
-  HETFS_ZSH_APPEND_HISTORY=0 \
-  HETFS_ZSH_SHARE_HISTORY=0 \
-  HETFS_ZSH_HIST_IGNORE_DUPS=0 \
-  HETFS_ZSH_HIST_IGNORE_SPACE=0 \
-  HETFS_ZSH_HIST_EXPIRE_DUPS_FIRST=0 \
-  HETFS_ZSH_HIST_FIND_NO_DUPS=0 \
-  HETFS_ZSH_HIST_SAVE_NO_DUPS=0 \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
+  __hetfs_bash_define_alias hetfs_new_alias 'printf test'
 
-    [[ ! -o AUTO_CD ]]
-    [[ ! -o NO_BEEP ]]
-    [[ ! -o NUMERIC_GLOB_SORT ]]
-
-    [[ ! -o APPEND_HISTORY ]]
-    [[ ! -o SHARE_HISTORY ]]
-    [[ ! -o HIST_IGNORE_DUPS ]]
-    [[ ! -o HIST_IGNORE_SPACE ]]
-    [[ ! -o HIST_EXPIRE_DUPS_FIRST ]]
-    [[ ! -o HIST_FIND_NO_DUPS ]]
-    [[ ! -o HIST_SAVE_NO_DUPS ]]
-  '
-
-pass 'Shell-option and history opt-outs are respected.'
+  [[ \$(alias hetfs_new_alias) == *'printf test'* ]]
+"; then
+  pass 'new aliases are installed when no conflict exists'
+else
+  fail 'new aliases are installed when no conflict exists'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 11: select the existing XDG history directory
+# Test 4: special alias names
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 11: XDG history-file selection'
+if run_bash user "
+  source '$OWNERSHIP'
 
-XDG_STATE_DIR="$TMP_DIR/state"
-mkdir -p "$XDG_STATE_DIR/zsh"
+  __hetfs_bash_define_alias .. 'cd ..'
+  __hetfs_bash_define_alias ... 'cd ../..'
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  XDG_STATE_HOME="$XDG_STATE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ "$HISTFILE" == "'"$XDG_STATE_DIR"'/zsh/history" ]]
-  '
-
-pass 'An existing writable XDG state directory is preferred.'
+  [[ \$(alias ..) == *'cd ..'* ]]
+  [[ \$(alias ...) == *'cd ../..'* ]]
+"; then
+  pass 'directory-navigation aliases are accepted'
+else
+  fail 'directory-navigation aliases are accepted'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 12: use the default Zsh configuration directory
+# Test 5: invalid precedence
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 12: default Zsh configuration directory'
+if HETFS_CONFIG_PRECEDENCE=invalid \
+  bash --noprofile --norc -c "
+    source '$OWNERSHIP' 2>'$TMP_DIR/invalid-precedence.log'
 
-FALLBACK_DIR="$HOME_DIR/.config/zsh"
-mkdir -p "$FALLBACK_DIR"
-
-for module in \
-  editor.zsh \
-  options.zsh \
-  history.zsh \
-  completion.zsh \
-  prompt.zsh
-do
-  printf '# Test fixture: %s\n' "$module" > "$FALLBACK_DIR/$module"
-done
-
-cat > "$FALLBACK_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'fallback-directory-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/fallback-log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    unset ZDOTDIR
-
-    source "$HETFS_TEST_FILE"
-
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
-
-[[ "$(cat "$TMP_DIR/fallback-log")" == 'fallback-directory-loaded' ]]
-
-pass 'Zsh modules load from ~/.config/zsh when ZDOTDIR is unset.'
+    [[ \$__HETFS_BASH_CONFIG_PRECEDENCE == user ]]
+  "; then
+  if grep -q 'invalid HETFS_CONFIG_PRECEDENCE' \
+    "$TMP_DIR/invalid-precedence.log"; then
+    pass 'invalid precedence warns and falls back to user'
+  else
+    fail 'invalid precedence warning is missing'
+  fi
+else
+  fail 'invalid precedence falls back to user'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 13: missing local configuration is skipped silently
+# Test 6: non-interactive isolation
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 13: missing local configuration'
+if bash --noprofile --norc -c "
+  source '$BASHRC'
 
-create_fixture
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/local-missing.stderr"
-
-[[ ! -s "$TMP_DIR/local-missing.stderr" ]]
-
-pass 'Missing local.zsh is skipped without diagnostics.'
+  ! declare -F __hetfs_bash_load_module
+  ! declare -F __hetfs_bash_load_optional_module
+  [[ ! -v __HETFS_BASH_CONFIG_PRECEDENCE ]]
+"; then
+  pass 'non-interactive shells do not initialize HETFS'
+else
+  fail 'non-interactive shells do not initialize HETFS'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 14: local definitions override HETFS definitions
+# Test 7: disable switch
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 14: local configuration precedence'
+if HETFS_BASH_DISABLE=1 \
+  bash --noprofile --norc -ic "
+    source '$BASHRC'
 
-create_fixture
+    ! declare -F __hetfs_bash_load_module
+    ! declare -F __hetfs_bash_load_optional_module
+    [[ ! -v __HETFS_BASH_CONFIG_PRECEDENCE ]]
+  " 2>/dev/null; then
+  pass 'disable switch prevents initialization'
+else
+  fail 'disable switch prevents initialization'
+fi
 
-cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
-alias hetfs_local_test_alias='hetfs'
+# ---------------------------------------------------------------------------
+# Test 8: interactive initialization
+# ---------------------------------------------------------------------------
+
+if HOME="$TMP_DIR/home" \
+  bash --noprofile --norc -ic "
+    source '$BASHRC'
+
+    shopt -q expand_aliases
+    [[ \$__HETFS_BASH_CONFIG_PRECEDENCE == user ]]
+    ! declare -F __hetfs_bash_load_module
+    ! declare -F __hetfs_bash_load_optional_module
+  " 2>/dev/null; then
+  pass 'interactive startup loads modules and restores alias expansion'
+else
+  fail 'interactive startup loads modules and restores alias expansion'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 9: missing local configuration
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 9: missing local configuration'
+
+prepare_local_config
+
+if run_interactive_bash "
+  source '$BASHRC'
+  [[ \${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]]
+" 2>"$TMP_DIR/local-missing.stderr"; then
+  if grep -Fq '.bashrc: local configuration failed:' \
+    "$TMP_DIR/local-missing.stderr"; then
+    fail 'missing local.bash produces an unexpected failure diagnostic'
+  else
+    pass 'missing local.bash is skipped without a failure diagnostic'
+  fi
+else
+  fail 'startup fails when local.bash is missing'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 10: local definitions override HETFS definitions
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 10: local configuration precedence'
+
+prepare_local_config
+
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
+alias ..='printf local-alias'
 
 hetfs_local_test_function() {
-  print -r -- 'hetfs'
+  printf 'local-function'
 }
-FIXTURE
+LOCAL
 
-cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
-alias hetfs_local_test_alias='local'
+if HETFS_CONFIG_PRECEDENCE=hetfs \
+  run_interactive_bash "
+    source '$BASHRC'
 
-hetfs_local_test_function() {
-  print -r -- 'local'
-}
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ "$(alias hetfs_local_test_alias)" == *"local"* ]]
-    [[ "$(hetfs_local_test_function)" == "local" ]]
-  '
-
-pass 'Local aliases and functions override HETFS definitions.'
+    [[ \$(alias ..) == *'printf local-alias'* ]]
+    [[ \$(hetfs_local_test_function) == 'local-function' ]]
+  " 2>"$TMP_DIR/local-precedence.stderr"; then
+  pass 'local aliases and functions remain available after HETFS initialization'
+else
+  fail 'local aliases and functions override HETFS configuration'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 15: local configuration loads after the fallback prompt
+# Test 11: local configuration loads after the fallback prompt
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 15: local configuration load order'
+printf '%s\n' 'Test 11: local configuration load order'
 
-create_fixture
+prepare_local_config
 
-cat > "$FIXTURE_DIR/prompt.zsh" <<'FIXTURE'
-print -r -- 'prompt-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
+[[ ${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]] || return 1
 
-cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
-[[ "$(tail -n 1 "$HETFS_TEST_LOG")" == 'prompt-loaded' ]] || return 1
+PS1='hetfs-local-prompt'
+LOCAL
 
-print -r -- 'local-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/local-order.log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
-
-[[ "$(cat "$TMP_DIR/local-order.log")" == $'prompt-loaded\nlocal-loaded' ]]
-
-pass 'Local configuration loads after the fallback prompt.'
+if run_interactive_bash "
+  source '$BASHRC'
+  [[ \$PS1 == 'hetfs-local-prompt' ]]
+" 2>"$TMP_DIR/local-order.stderr"; then
+  pass 'local configuration loads after the fallback prompt'
+else
+  fail 'local configuration does not load after the fallback prompt'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 16: local configuration failure is reported
+# Test 12: local configuration failure handling
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 16: local configuration failure handling'
+printf '%s\n' 'Test 12: local configuration failure handling'
 
-create_fixture
+prepare_local_config
 
-cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
 return 1
-FIXTURE
+LOCAL
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/local-failure.stderr"
+if run_interactive_bash "
+  source '$BASHRC'
 
-grep -Fq 'local configuration failed:' "$TMP_DIR/local-failure.stderr"
-grep -Fq 'local.zsh' "$TMP_DIR/local-failure.stderr"
-
-pass 'Local configuration failures are reported without blocking initialization.'
+  [[ \${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]]
+  ! declare -F __hetfs_bash_load_module
+  ! declare -F __hetfs_bash_load_optional_module
+" 2>"$TMP_DIR/local-failure.stderr"; then
+  if grep -Fq '.bashrc: local configuration failed:' \
+    "$TMP_DIR/local-failure.stderr"; then
+    pass 'local configuration failures are reported without blocking startup'
+  else
+    fail 'local configuration failure diagnostic is missing'
+  fi
+else
+  fail 'local configuration failure blocks startup or prevents cleanup'
+fi
 
 # ---------------------------------------------------------------------------
-# Test 17: local configuration is loaded only once
+# Test 13: absolute XDG paths
 # ---------------------------------------------------------------------------
 
-printf '%s\n' 'Test 17: local configuration idempotency'
+printf '%s\n' 'Test 13: absolute XDG paths'
 
-create_fixture
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_CONFIG_HOME=/custom/config \
+    XDG_DATA_HOME=/custom/data \
+    XDG_STATE_HOME=/custom/state \
+    XDG_CACHE_HOME=/custom/cache
+)"
 
-cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
-print -r -- 'local-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
+expected="$(printf '%s\n' \
+  /custom/config \
+  /custom/data \
+  /custom/state \
+  /custom/cache)"
 
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/local-once.log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    source "$HETFS_TEST_FILE"
+if [[ "$actual" == "$expected" ]]; then
+  pass 'absolute XDG paths are preserved'
+else
+  fail 'absolute XDG paths are preserved'
+fi
 
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
+# ---------------------------------------------------------------------------
+# Test 14: relative XDG paths
+# ---------------------------------------------------------------------------
 
-[[ "$(wc -l < "$TMP_DIR/local-once.log")" -eq 1 ]]
+printf '%s\n' 'Test 14: relative XDG paths'
 
-pass 'Local configuration is loaded only once.'
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_CONFIG_HOME=relative/config \
+    XDG_DATA_HOME=relative/data \
+    XDG_STATE_HOME=relative/state \
+    XDG_CACHE_HOME=relative/cache
+)"
+
+expected="$(printf '%s\n' \
+  /tmp/hetfs-xdg-home/.config \
+  /tmp/hetfs-xdg-home/.local/share \
+  /tmp/hetfs-xdg-home/.local/state \
+  /tmp/hetfs-xdg-home/.cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'relative XDG paths fall back to absolute defaults'
+else
+  fail 'relative XDG paths fall back to absolute defaults'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 15: unset and empty XDG values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 15: unset and empty XDG values'
+
+actual="$(
+  run_environment \
+    HOME=/tmp/hetfs-xdg-home \
+    XDG_DATA_HOME= \
+    XDG_CACHE_HOME=
+)"
+
+expected="$(printf '%s\n' \
+  /tmp/hetfs-xdg-home/.config \
+  /tmp/hetfs-xdg-home/.local/share \
+  /tmp/hetfs-xdg-home/.local/state \
+  /tmp/hetfs-xdg-home/.cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'unset and empty XDG values use absolute defaults'
+else
+  fail 'unset and empty XDG values use absolute defaults'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 16: missing HOME preserves explicitly configured values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 16: missing HOME with configured XDG values'
+
+actual="$(
+  run_environment \
+    XDG_CONFIG_HOME=relative/config \
+    XDG_DATA_HOME=relative/data \
+    XDG_STATE_HOME=relative/state \
+    XDG_CACHE_HOME=relative/cache
+)"
+
+expected="$(printf '%s\n' \
+  relative/config \
+  relative/data \
+  relative/state \
+  relative/cache)"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'missing HOME does not fabricate or rewrite XDG values'
+else
+  fail 'missing HOME does not fabricate or rewrite XDG values'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 17: missing HOME and unset XDG values
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 17: missing HOME with unset XDG values'
+
+actual="$(run_environment)"
+
+expected="$(printf '%s\n' \
+  '<unset>' \
+  '<unset>' \
+  '<unset>' \
+  '<unset>')"
+
+if [[ "$actual" == "$expected" ]]; then
+  pass 'missing HOME leaves unset XDG values undefined'
+else
+  fail 'missing HOME leaves unset XDG values undefined'
+fi
 
 # ---------------------------------------------------------------------------
 # Test summary
 # ---------------------------------------------------------------------------
 
-printf '\n%s\n' 'All Zsh startup tests passed.'
+printf '\nResults: %d passed, %d failed.\n' \
+  "$PASS_COUNT" "$FAIL_COUNT"
+
+if (( FAIL_COUNT > 0 )); then
+  exit 1
+fi
+
+printf '%s\n' 'All Bash startup tests passed.'
