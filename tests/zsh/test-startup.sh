@@ -29,6 +29,8 @@ pass() {
 create_fixture() {
   local module
 
+  # Each test starts with a clean fixture directory.
+  rm -rf "$FIXTURE_DIR"
   mkdir -p "$FIXTURE_DIR"
 
   for module in \
@@ -430,5 +432,153 @@ env \
 [[ "$(cat "$TMP_DIR/fallback-log")" == 'fallback-directory-loaded' ]]
 
 pass 'Zsh modules load from ~/.config/zsh when ZDOTDIR is unset.'
+
+# ---------------------------------------------------------------------------
+# Test 13: missing local configuration is skipped silently
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 13: missing local configuration'
+
+create_fixture
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$FIXTURE_DIR" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+  ' 2>"$TMP_DIR/local-missing.stderr"
+
+[[ ! -s "$TMP_DIR/local-missing.stderr" ]]
+
+pass 'Missing local.zsh is skipped without diagnostics.'
+
+# ---------------------------------------------------------------------------
+# Test 14: local definitions override HETFS definitions
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 14: local configuration precedence'
+
+create_fixture
+
+cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
+alias hetfs_local_test_alias='hetfs'
+
+hetfs_local_test_function() {
+  print -r -- 'hetfs'
+}
+FIXTURE
+
+cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
+alias hetfs_local_test_alias='local'
+
+hetfs_local_test_function() {
+  print -r -- 'local'
+}
+FIXTURE
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$FIXTURE_DIR" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+
+    [[ "$(alias hetfs_local_test_alias)" == *"local"* ]]
+    [[ "$(hetfs_local_test_function)" == "local" ]]
+  '
+
+pass 'Local aliases and functions override HETFS definitions.'
+
+# ---------------------------------------------------------------------------
+# Test 15: local configuration loads after the fallback prompt
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 15: local configuration load order'
+
+create_fixture
+
+cat > "$FIXTURE_DIR/prompt.zsh" <<'FIXTURE'
+print -r -- 'prompt-loaded' >> "$HETFS_TEST_LOG"
+FIXTURE
+
+cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
+[[ "$(tail -n 1 "$HETFS_TEST_LOG")" == 'prompt-loaded' ]] || return 1
+
+print -r -- 'local-loaded' >> "$HETFS_TEST_LOG"
+FIXTURE
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$FIXTURE_DIR" \
+  HETFS_TEST_LOG="$TMP_DIR/local-order.log" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+  '
+
+[[ "$(cat "$TMP_DIR/local-order.log")" == $'prompt-loaded\nlocal-loaded' ]]
+
+pass 'Local configuration loads after the fallback prompt.'
+
+# ---------------------------------------------------------------------------
+# Test 16: local configuration failure is reported
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 16: local configuration failure handling'
+
+create_fixture
+
+cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
+return 1
+FIXTURE
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$FIXTURE_DIR" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+  ' 2>"$TMP_DIR/local-failure.stderr"
+
+grep -Fq 'local configuration failed:' "$TMP_DIR/local-failure.stderr"
+grep -Fq 'local.zsh' "$TMP_DIR/local-failure.stderr"
+
+pass 'Local configuration failures are reported without blocking initialization.'
+
+# ---------------------------------------------------------------------------
+# Test 17: local configuration is loaded only once
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 17: local configuration idempotency'
+
+create_fixture
+
+cat > "$FIXTURE_DIR/local.zsh" <<'FIXTURE'
+print -r -- 'local-loaded' >> "$HETFS_TEST_LOG"
+FIXTURE
+
+env \
+  HOME="$HOME_DIR" \
+  ZDOTDIR="$FIXTURE_DIR" \
+  HETFS_TEST_LOG="$TMP_DIR/local-once.log" \
+  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
+  "$ZSH_BIN" -f -i -c '
+    source "$HETFS_TEST_FILE"
+    source "$HETFS_TEST_FILE"
+
+    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+  '
+
+[[ "$(wc -l < "$TMP_DIR/local-once.log")" -eq 1 ]]
+
+pass 'Local configuration is loaded only once.'
+
+# ---------------------------------------------------------------------------
+# Test summary
+# ---------------------------------------------------------------------------
 
 printf '\n%s\n' 'All Zsh startup tests passed.'
