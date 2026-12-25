@@ -29,11 +29,26 @@ run_bash() {
     bash --noprofile --norc -c "$*"
 }
 
+prepare_local_config() {
+  local_config_home="$TMP_DIR/local-home"
+  local_config_dir="$TMP_DIR/local-config"
+
+  mkdir -p \
+    "$local_config_home" \
+    "$local_config_dir/bash"
+}
+
+run_interactive_bash() {
+  HOME="$local_config_home" \
+    XDG_CONFIG_HOME="$local_config_dir" \
+    bash --noprofile --norc -ic "$1"
+}
+
 printf '%s\n' 'HETFS Bash startup tests'
 printf '%s\n' '========================'
 
 # ---------------------------------------------------------------------------
-# Ownership: user precedence
+# Test 1: user precedence
 # ---------------------------------------------------------------------------
 
 if run_bash user "
@@ -54,7 +69,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Ownership: HETFS precedence
+# Test 2: HETFS precedence
 # ---------------------------------------------------------------------------
 
 if run_bash hetfs "
@@ -74,7 +89,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Ownership: new definitions
+# Test 3: new definitions
 # ---------------------------------------------------------------------------
 
 if run_bash user "
@@ -90,7 +105,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Ownership: special alias names
+# Test 4: special alias names
 # ---------------------------------------------------------------------------
 
 if run_bash user "
@@ -108,7 +123,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Ownership: invalid precedence
+# Test 5: invalid precedence
 # ---------------------------------------------------------------------------
 
 if HETFS_CONFIG_PRECEDENCE=invalid \
@@ -128,7 +143,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Startup: non-interactive isolation
+# Test 6: non-interactive isolation
 # ---------------------------------------------------------------------------
 
 if bash --noprofile --norc -c "
@@ -144,7 +159,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Startup: disable switch
+# Test 7: disable switch
 # ---------------------------------------------------------------------------
 
 if HETFS_BASH_DISABLE=1 \
@@ -161,7 +176,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Startup: interactive initialization
+# Test 8: interactive initialization
 # ---------------------------------------------------------------------------
 
 if HOME="$TMP_DIR/home" \
@@ -176,6 +191,108 @@ if HOME="$TMP_DIR/home" \
   pass 'interactive startup loads modules and restores alias expansion'
 else
   fail 'interactive startup loads modules and restores alias expansion'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 9: missing local configuration
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 9: missing local configuration'
+
+prepare_local_config
+
+if run_interactive_bash "
+  source '$BASHRC'
+  [[ \${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]]
+" 2>"$TMP_DIR/local-missing.stderr"; then
+  if grep -Fq '.bashrc: local configuration failed:' \
+    "$TMP_DIR/local-missing.stderr"; then
+    fail 'missing local.bash produces an unexpected failure diagnostic'
+  else
+    pass 'missing local.bash is skipped without a failure diagnostic'
+  fi
+else
+  fail 'startup fails when local.bash is missing'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 10: local definitions override HETFS definitions
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 10: local configuration precedence'
+
+prepare_local_config
+
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
+alias ..='printf local-alias'
+
+hetfs_local_test_function() {
+  printf 'local-function'
+}
+LOCAL
+
+if HETFS_CONFIG_PRECEDENCE=hetfs \
+  run_interactive_bash "
+    source '$BASHRC'
+
+    [[ \$(alias ..) == *'printf local-alias'* ]]
+    [[ \$(hetfs_local_test_function) == 'local-function' ]]
+  " 2>"$TMP_DIR/local-precedence.stderr"; then
+  pass 'local aliases and functions remain available after HETFS initialization'
+else
+  fail 'local aliases and functions override HETFS configuration'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 11: local configuration loads after the fallback prompt
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 11: local configuration load order'
+
+prepare_local_config
+
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
+[[ ${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]] || return 1
+
+PS1='hetfs-local-prompt'
+LOCAL
+
+if run_interactive_bash "
+  source '$BASHRC'
+  [[ \$PS1 == 'hetfs-local-prompt' ]]
+" 2>"$TMP_DIR/local-order.stderr"; then
+  pass 'local configuration loads after the fallback prompt'
+else
+  fail 'local configuration does not load after the fallback prompt'
+fi
+
+# ---------------------------------------------------------------------------
+# Test 12: local configuration failure handling
+# ---------------------------------------------------------------------------
+
+printf '%s\n' 'Test 12: local configuration failure handling'
+
+prepare_local_config
+
+cat > "$local_config_dir/bash/local.bash" <<'LOCAL'
+return 1
+LOCAL
+
+if run_interactive_bash "
+  source '$BASHRC'
+
+  [[ \${__HETFS_BASH_PROMPT_INITIALIZED-} == 1 ]]
+  ! declare -F __hetfs_bash_load_module
+  ! declare -F __hetfs_bash_load_optional_module
+" 2>"$TMP_DIR/local-failure.stderr"; then
+  if grep -Fq '.bashrc: local configuration failed:' \
+    "$TMP_DIR/local-failure.stderr"; then
+    pass 'local configuration failures are reported without blocking startup'
+  else
+    fail 'local configuration failure diagnostic is missing'
+  fi
+else
+  fail 'local configuration failure blocks startup or prevents cleanup'
 fi
 
 # ---------------------------------------------------------------------------
