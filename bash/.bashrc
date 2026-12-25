@@ -54,15 +54,48 @@ fi
 
 __hetfs_bash_modules_dir="$__hetfs_bash_dir/modules"
 
+if [[ ! -d $__hetfs_bash_modules_dir || ! -r $__hetfs_bash_modules_dir ]]; then
+  printf >&2 '.bashrc: modules directory missing or unreadable: %s\n' \
+    "$__hetfs_bash_modules_dir"
+  unset __hetfs_bash_dir
+  unset __hetfs_bash_modules_dir
+  return 1
+fi
+
 # ---------------------------------------------------------------------------
-# Required module loader
+# Module sourcing
 # ---------------------------------------------------------------------------
 
+# Sources a single module file with alias expansion temporarily disabled.
+# Returns the module's exit status. Alias expansion is restored to its
+# prior state regardless of outcome.
+__hetfs_bash_source_module() {
+  local module_file="$1"
+  local aliases_were_enabled=0
+  local rc=0
+
+  if shopt -q expand_aliases; then
+    aliases_were_enabled=1
+  fi
+
+  # Prevent pre-existing aliases from expanding while Bash parses
+  # the module file.
+  shopt -u expand_aliases
+
+  # shellcheck disable=SC1090
+  . "$module_file" || rc=$?
+
+  if (( aliases_were_enabled )); then
+    shopt -s expand_aliases
+  fi
+
+  return "$rc"
+}
+
+# Loads a required module. Failure aborts .bashrc.
 __hetfs_bash_load_module() {
   local module="$1"
   local module_file="$__hetfs_bash_modules_dir/$module"
-  local aliases_were_enabled=0
-  local module_status=0
 
   if [[ ! -f $module_file || ! -r $module_file ]]; then
     printf >&2 '.bashrc: required module is missing or unreadable: %s\n' \
@@ -70,57 +103,27 @@ __hetfs_bash_load_module() {
     return 1
   fi
 
-  if shopt -q expand_aliases; then
-    aliases_were_enabled=1
-  fi
-
-  # Prevent existing aliases from expanding while Bash parses module code.
-  shopt -u expand_aliases
-
-  # shellcheck disable=SC1090
-  . "$module_file" || module_status=$?
-
-  if (( aliases_were_enabled )); then
-    shopt -s expand_aliases
-  fi
-
-  if (( module_status != 0 )); then
+  if ! __hetfs_bash_source_module "$module_file"; then
     printf >&2 '.bashrc: required module failed to load: %s\n' \
       "$module_file"
     return 1
   fi
 }
 
-# ---------------------------------------------------------------------------
-# Optional module loader
-# ---------------------------------------------------------------------------
-
+# Loads an optional module. Missing files are skipped silently;
+# runtime failures are reported but do not abort .bashrc.
 __hetfs_bash_load_optional_module() {
   local module="$1"
   local module_file="$__hetfs_bash_modules_dir/$module"
-  local aliases_were_enabled=0
-  local module_status=0
 
   [[ -f $module_file && -r $module_file ]] || return 0
 
-  if shopt -q expand_aliases; then
-    aliases_were_enabled=1
-  fi
-
-  shopt -u expand_aliases
-
-  # shellcheck disable=SC1090
-  . "$module_file" || module_status=$?
-
-  if (( aliases_were_enabled )); then
-    shopt -s expand_aliases
-  fi
-
-  if (( module_status != 0 )); then
+  if ! __hetfs_bash_source_module "$module_file"; then
     printf >&2 '.bashrc: optional module failed to load: %s\n' \
       "$module_file"
-    return 0
   fi
+
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -195,5 +198,6 @@ unset __hetfs_bash_dir
 unset __hetfs_bash_modules_dir
 unset __hetfs_bash_local
 
+unset -f __hetfs_bash_source_module
 unset -f __hetfs_bash_load_module
 unset -f __hetfs_bash_load_optional_module
