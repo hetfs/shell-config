@@ -1,5 +1,19 @@
+# shellcheck shell=zsh
 # HETFS Shell Config — interactive Zsh configuration.
 # SPDX-License-Identifier: MIT
+#
+# Targets Zsh 5.x on Linux, macOS, and other POSIX-like systems.
+#
+# Extension points:
+#   - ${ZDOTDIR:-$HOME/.config/zsh}/local.zsh
+#   - HETFS_ZSH_DISABLE=1
+#   - ZSHRC_DISABLE=1
+#   - HETFS_CONFIG_PRECEDENCE=user|hetfs
+#
+# Module resolution:
+#   Modules are loaded from ${ZDOTDIR:-$HOME/.config/zsh}. This differs
+#   from the Bash implementation, which resolves modules relative to the
+#   sourced file. See the root README for the deployment-model rationale.
 
 # ---------------------------------------------------------------------------
 # Interactive boundary
@@ -7,10 +21,25 @@
 
 [[ -o interactive ]] || return 0
 
-# Set HETFS_ZSH_DISABLE=1 to skip this configuration.
-[[ -n ${HETFS_ZSH_DISABLE-} ]] && return 0
+# ---------------------------------------------------------------------------
+# Escape hatch
+# ---------------------------------------------------------------------------
 
-# Avoid reinitializing a successfully loaded configuration.
+[[ -n ${HETFS_ZSH_DISABLE-} || -n ${ZSHRC_DISABLE-} ]] && return 0
+
+# ---------------------------------------------------------------------------
+# Version check
+# ---------------------------------------------------------------------------
+
+if [[ ${ZSH_VERSION%%.*} -lt 5 ]]; then
+  print -u2 -- "HETFS Zsh: Zsh 5+ required; found ${ZSH_VERSION}."
+  return 1
+fi
+
+# ---------------------------------------------------------------------------
+# Re-initialization guard
+# ---------------------------------------------------------------------------
+
 (( ${+_HETFS_ZSHRC_INITIALIZED} )) && return 0
 
 # ---------------------------------------------------------------------------
@@ -22,6 +51,12 @@
   local module_file
   local local_file
   local config_dir="${ZDOTDIR:-$HOME/.config/zsh}"
+
+  if [[ ! -d "$config_dir" || ! -r "$config_dir" ]]; then
+    print -u2 -- \
+      "HETFS Zsh: configuration directory missing or unreadable: ${config_dir}"
+    return 1
+  fi
 
   local -a required_modules=(
     editor.zsh
@@ -68,7 +103,6 @@
   for module in "${optional_modules[@]}"; do
     module_file="${config_dir}/${module}"
 
-    # Missing optional modules are skipped.
     [[ -r "$module_file" ]] || continue
 
     if ! source "$module_file"; then
@@ -108,8 +142,7 @@
     fi
   fi
 
-  # Mark initialization complete only after required modules succeed.
   typeset -g _HETFS_ZSHRC_INITIALIZED=1
 
   return 0
-}
+} || return 1
