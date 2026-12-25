@@ -20,6 +20,7 @@
 () {
   local module
   local module_file
+  local local_file
   local config_dir="${ZDOTDIR:-$HOME/.config/zsh}"
 
   local -a required_modules=(
@@ -92,8 +93,23 @@
     return 1
   fi
 
-  # Mark initialization complete only after all required modules succeed.
+  # -------------------------------------------------------------------------
+  # User-owned local configuration
+  # -------------------------------------------------------------------------
+
+  local_file="${config_dir}/local.zsh"
+
+  if [[ -e "$local_file" || -L "$local_file" ]]; then
+    if [[ ! -f "$local_file" || ! -r "$local_file" ]]; then
+      print -u2 -- \
+        "HETFS Zsh: local configuration is not a readable file: ${local_file}"
+    elif ! source "$local_file"; then
+      print -u2 -- "HETFS Zsh: local configuration failed: ${local_file}"
+    fi
+  fi
+
+  # Mark initialization complete only after required modules succeed.
   typeset -g _HETFS_ZSHRC_INITIALIZED=1
 
   return 0
-  }
+}
