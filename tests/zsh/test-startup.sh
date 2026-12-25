@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 ZSH_BIN="${ZSH_BIN:-zsh}"
+SCRIPT_BIN="${SCRIPT_BIN:-script}"
 
 if ! command -v "$ZSH_BIN" >/dev/null 2>&1; then
   printf 'SKIP: Zsh is not installed.\n' >&2
@@ -243,31 +244,40 @@ pass 'Required module failures stop initialization.'
 
 printf '%s\n' 'Test 8: interactive initialization'
 
+if ! command -v "$SCRIPT_BIN" >/dev/null 2>&1; then
+  printf 'ERROR: The script utility is required for interactive Zsh tests.\n' >&2
+  exit 1
+fi
+
+ZSH_CODE='
+  source "$HETFS_TEST_FILE"
+
+  [[ -o AUTO_CD ]]
+  [[ -o NO_BEEP ]]
+  [[ -o NUMERIC_GLOB_SORT ]]
+
+  [[ "$HISTSIZE" == 100000 ]]
+  [[ "$SAVEHIST" == 100000 ]]
+  [[ "$HISTFILE" == "$HOME/.zsh_history" ]]
+
+  [[ -o APPEND_HISTORY ]]
+  [[ -o SHARE_HISTORY ]]
+  [[ -o HIST_IGNORE_DUPS ]]
+  [[ -o HIST_IGNORE_SPACE ]]
+  [[ -o HIST_EXPIRE_DUPS_FIRST ]]
+  [[ -o HIST_FIND_NO_DUPS ]]
+  [[ -o HIST_SAVE_NO_DUPS ]]
+
+  (( ${+_HETFS_ZSHRC_INITIALIZED} ))
+'
+
+ZSH_COMMAND="\"$ZSH_BIN\" -f -i -c '$ZSH_CODE'"
+
 env \
   HOME="$HOME_DIR" \
   ZDOTDIR="$ROOT/zsh" \
   HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ -o AUTO_CD ]]
-    [[ -o NO_BEEP ]]
-    [[ -o NUMERIC_GLOB_SORT ]]
-
-    [[ "$HISTSIZE" == 100000 ]]
-    [[ "$SAVEHIST" == 100000 ]]
-    [[ "$HISTFILE" == "$HOME/.zsh_history" ]]
-
-    [[ -o APPEND_HISTORY ]]
-    [[ -o SHARE_HISTORY ]]
-    [[ -o HIST_IGNORE_DUPS ]]
-    [[ -o HIST_IGNORE_SPACE ]]
-    [[ -o HIST_EXPIRE_DUPS_FIRST ]]
-    [[ -o HIST_FIND_NO_DUPS ]]
-    [[ -o HIST_SAVE_NO_DUPS ]]
-
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
+  "$SCRIPT_BIN" -q -e -c "$ZSH_COMMAND" /dev/null </dev/null
 
 pass 'Interactive configuration initializes shell options and history defaults.'
 
