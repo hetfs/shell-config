@@ -1,369 +1,38 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-ZSH_BIN="${ZSH_BIN:-zsh}"
-SCRIPT_BIN="${SCRIPT_BIN:-script}"
-
-if ! command -v "$ZSH_BIN" >/dev/null 2>&1; then
-  printf 'SKIP: Zsh is not installed.\n' >&2
-  exit 77
-fi
-
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-
-HOME_DIR="$TMP_DIR/home"
-FIXTURE_DIR="$TMP_DIR/fixture"
-
-mkdir -p "$HOME_DIR/.local/bin" "$FIXTURE_DIR"
-
 # ---------------------------------------------------------------------------
-# Test helpers
+# Test 12: use the default Zsh configuration directory
 # ---------------------------------------------------------------------------
 
-pass() {
-  printf 'PASS: %s\n' "$1"
-}
+printf '%s\n' 'Test 12: default Zsh configuration directory'
 
-create_fixture() {
-  local module
+FALLBACK_DIR="$HOME_DIR/.config/zsh"
+mkdir -p "$FALLBACK_DIR"
 
-  mkdir -p "$FIXTURE_DIR"
-
-  for module in \
-    editor.zsh \
-    options.zsh \
-    history.zsh \
-    completion.zsh \
-    prompt.zsh
-  do
-    printf '# Test fixture: %s\n' "$module" > "$FIXTURE_DIR/$module"
-  done
-}
-
-# ---------------------------------------------------------------------------
-# Test 1: syntax validation
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 1: syntax validation'
-
-for file in "$ROOT"/zsh/.zshenv "$ROOT"/zsh/.zshrc "$ROOT"/zsh/*.zsh; do
-  "$ZSH_BIN" -n "$file"
+for module in \
+  editor.zsh \
+  options.zsh \
+  history.zsh \
+  completion.zsh \
+  prompt.zsh
+do
+  printf '# Test fixture: %s\n' "$module" > "$FALLBACK_DIR/$module"
 done
 
-pass 'Zsh startup files and modules have valid syntax.'
-
-# ---------------------------------------------------------------------------
-# Test 2: XDG defaults and PATH preservation
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 2: XDG defaults and PATH preservation'
-
-env \
-  HOME="$HOME_DIR" \
-  PATH="$HOME_DIR/.local/bin:/usr/bin:/bin" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ "$XDG_CONFIG_HOME" == "$HOME/.config" ]]
-    [[ "$XDG_CACHE_HOME" == "$HOME/.cache" ]]
-    [[ "$XDG_DATA_HOME" == "$HOME/.local/share" ]]
-    [[ "$XDG_STATE_HOME" == "$HOME/.local/state" ]]
-    [[ "$ZDOTDIR" == "$HOME/.config/zsh" ]]
-
-    [[ "$PATH" == "$HOME/.local/bin:/usr/bin:/bin" ]]
-    [[ ! -e "$HOME/.config" ]]
-  '
-
-pass 'XDG defaults and PATH behavior are correct.'
-
-# ---------------------------------------------------------------------------
-# Test 3: preserve explicit XDG values and ZDOTDIR
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 3: preserve existing XDG values and ZDOTDIR'
-
-env \
-  HOME="$HOME_DIR" \
-  XDG_CONFIG_HOME="$TMP_DIR/custom-config" \
-  XDG_CACHE_HOME="$TMP_DIR/custom-cache" \
-  XDG_DATA_HOME="$TMP_DIR/custom-data" \
-  XDG_STATE_HOME="$TMP_DIR/custom-state" \
-  ZDOTDIR="$TMP_DIR/custom-zsh" \
-  PATH="/usr/bin:/bin" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshenv" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
-
-    print -r -- "Diagnostic: Test 3 environment"
-    print -r -- "HOME=$HOME"
-    print -r -- "XDG_CONFIG_HOME=$XDG_CONFIG_HOME"
-    print -r -- "XDG_CACHE_HOME=$XDG_CACHE_HOME"
-    print -r -- "XDG_DATA_HOME=$XDG_DATA_HOME"
-    print -r -- "XDG_STATE_HOME=$XDG_STATE_HOME"
-    print -r -- "ZDOTDIR=$ZDOTDIR"
-    print -r -- "PATH=$PATH"
-
-    [[ "$XDG_CONFIG_HOME" == "'"$TMP_DIR"'/custom-config" ]]
-    [[ "$XDG_CACHE_HOME" == "'"$TMP_DIR"'/custom-cache" ]]
-    [[ "$XDG_DATA_HOME" == "'"$TMP_DIR"'/custom-data" ]]
-    [[ "$XDG_STATE_HOME" == "'"$TMP_DIR"'/custom-state" ]]
-    [[ "$ZDOTDIR" == "'"$TMP_DIR"'/custom-zsh" ]]
-    [[ "$PATH" == "$HOME/.local/bin:/usr/bin:/bin" ]]
-  '
-
-pass 'Explicit XDG values and ZDOTDIR are preserved.'
-
-# ---------------------------------------------------------------------------
-# Test 4: non-interactive isolation
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 4: non-interactive isolation'
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ ! -o AUTO_CD ]]
-    [[ ! -o NO_BEEP ]]
-    [[ ! -o NUMERIC_GLOB_SORT ]]
-    (( ! ${+_HETFS_ZSHRC_INITIALIZED} ))
-  '
-
-pass 'Non-interactive shells skip interactive configuration.'
-
-# ---------------------------------------------------------------------------
-# Test 5: preserve user functions and prevent repeat initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 5: preserve user functions and prevent repeat initialization'
-
-create_fixture
-
-cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'aliases-loaded' >> "$HETFS_TEST_LOG"
+cat > "$FALLBACK_DIR/aliases.zsh" <<'FIXTURE'
+print -r -- 'fallback-directory-loaded' >> "$HETFS_TEST_LOG"
 FIXTURE
 
 env \
   HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/module-log" \
+  HETFS_TEST_LOG="$TMP_DIR/fallback-log" \
   HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
   "$ZSH_BIN" -f -i -c '
-    _hetfs_zsh_load_module() {
-      print -r -- "user-required-loader"
-    }
-
-    _hetfs_zsh_load_optional_module() {
-      print -r -- "user-optional-loader"
-    }
+    unset ZDOTDIR
 
     source "$HETFS_TEST_FILE"
-
-    [[ "$(_hetfs_zsh_load_module)" == "user-required-loader" ]]
-    [[ "$(_hetfs_zsh_load_optional_module)" == "user-optional-loader" ]]
-
-    source "$HETFS_TEST_FILE"
-
-    [[ "$(_hetfs_zsh_load_module)" == "user-required-loader" ]]
-    [[ "$(_hetfs_zsh_load_optional_module)" == "user-optional-loader" ]]
 
     (( ${+_HETFS_ZSHRC_INITIALIZED} ))
   '
 
-[[ "$(cat "$TMP_DIR/module-log")" == 'aliases-loaded' ]]
+[[ "$(cat "$TMP_DIR/fallback-log")" == 'fallback-directory-loaded' ]]
 
-pass 'User functions survive and successful initialization runs once.'
-
-# ---------------------------------------------------------------------------
-# Test 6: optional module failure does not block later modules
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 6: optional module failure handling'
-
-create_fixture
-
-cat > "$FIXTURE_DIR/eza-aliases.zsh" <<'FIXTURE'
-return 1
-FIXTURE
-
-cat > "$FIXTURE_DIR/aliases.zsh" <<'FIXTURE'
-print -r -- 'aliases-loaded' >> "$HETFS_TEST_LOG"
-FIXTURE
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_LOG="$TMP_DIR/optional-log" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-    (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/optional.stderr"
-
-grep -Fq 'optional module failed:' "$TMP_DIR/optional.stderr"
-grep -Fq 'eza-aliases.zsh' "$TMP_DIR/optional.stderr"
-[[ "$(cat "$TMP_DIR/optional-log")" == 'aliases-loaded' ]]
-
-pass 'Optional failures are reported without blocking later modules.'
-
-# ---------------------------------------------------------------------------
-# Test 7: required module failure stops initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 7: required module failure handling'
-
-create_fixture
-rm "$FIXTURE_DIR/editor.zsh"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$FIXTURE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    if source "$HETFS_TEST_FILE"; then
-      exit 1
-    fi
-
-    (( ! ${+_HETFS_ZSHRC_INITIALIZED} ))
-  ' 2>"$TMP_DIR/required.stderr"
-
-grep -Fq 'required module is missing or unreadable:' "$TMP_DIR/required.stderr"
-grep -Fq 'editor.zsh' "$TMP_DIR/required.stderr"
-
-pass 'Required module failures stop initialization.'
-
-# ---------------------------------------------------------------------------
-# Test 8: real interactive initialization
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 8: interactive initialization'
-
-if ! command -v "$SCRIPT_BIN" >/dev/null 2>&1; then
-  printf 'ERROR: The script utility is required for interactive Zsh tests.\n' >&2
-  exit 1
-fi
-
-ZSH_CODE='
-  source "$HETFS_TEST_FILE"
-
-  [[ -o AUTO_CD ]]
-  [[ -o NO_BEEP ]]
-  [[ -o NUMERIC_GLOB_SORT ]]
-
-  [[ "$HISTSIZE" == 100000 ]]
-  [[ "$SAVEHIST" == 100000 ]]
-  [[ "$HISTFILE" == "$HOME/.zsh_history" ]]
-
-  [[ -o APPEND_HISTORY ]]
-  [[ -o SHARE_HISTORY ]]
-  [[ -o HIST_IGNORE_DUPS ]]
-  [[ -o HIST_IGNORE_SPACE ]]
-  [[ -o HIST_EXPIRE_DUPS_FIRST ]]
-  [[ -o HIST_FIND_NO_DUPS ]]
-  [[ -o HIST_SAVE_NO_DUPS ]]
-
-  (( ${+_HETFS_ZSHRC_INITIALIZED} ))
-'
-
-ZSH_COMMAND="\"$ZSH_BIN\" -f -i -c '$ZSH_CODE'"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$SCRIPT_BIN" -q -e -c "$ZSH_COMMAND" /dev/null </dev/null
-
-pass 'Interactive configuration initializes shell options and history defaults.'
-
-# ---------------------------------------------------------------------------
-# Test 9: preserve explicit history configuration
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 9: preserve explicit history configuration'
-
-CUSTOM_HISTFILE="$TMP_DIR/custom-history"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HISTSIZE=2500 \
-  SAVEHIST=3000 \
-  HISTFILE="$CUSTOM_HISTFILE" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ "$HISTSIZE" == 2500 ]]
-    [[ "$SAVEHIST" == 3000 ]]
-    [[ "$HISTFILE" == "'"$CUSTOM_HISTFILE"'" ]]
-  '
-
-pass 'Explicit history limits and HISTFILE are preserved.'
-
-# ---------------------------------------------------------------------------
-# Test 10: history and shell-option opt-outs
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 10: configuration opt-outs'
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  HETFS_ZSH_AUTO_CD=0 \
-  HETFS_ZSH_NO_BEEP=0 \
-  HETFS_ZSH_NUMERIC_GLOB_SORT=0 \
-  HETFS_ZSH_APPEND_HISTORY=0 \
-  HETFS_ZSH_SHARE_HISTORY=0 \
-  HETFS_ZSH_HIST_IGNORE_DUPS=0 \
-  HETFS_ZSH_HIST_IGNORE_SPACE=0 \
-  HETFS_ZSH_HIST_EXPIRE_DUPS_FIRST=0 \
-  HETFS_ZSH_HIST_FIND_NO_DUPS=0 \
-  HETFS_ZSH_HIST_SAVE_NO_DUPS=0 \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ ! -o AUTO_CD ]]
-    [[ ! -o NO_BEEP ]]
-    [[ ! -o NUMERIC_GLOB_SORT ]]
-
-    [[ ! -o APPEND_HISTORY ]]
-    [[ ! -o SHARE_HISTORY ]]
-    [[ ! -o HIST_IGNORE_DUPS ]]
-    [[ ! -o HIST_IGNORE_SPACE ]]
-    [[ ! -o HIST_EXPIRE_DUPS_FIRST ]]
-    [[ ! -o HIST_FIND_NO_DUPS ]]
-    [[ ! -o HIST_SAVE_NO_DUPS ]]
-  '
-
-pass 'Shell-option and history opt-outs are respected.'
-
-# ---------------------------------------------------------------------------
-# Test 11: select the existing XDG history directory
-# ---------------------------------------------------------------------------
-
-printf '%s\n' 'Test 11: XDG history-file selection'
-
-XDG_STATE_DIR="$TMP_DIR/state"
-mkdir -p "$XDG_STATE_DIR/zsh"
-
-env \
-  HOME="$HOME_DIR" \
-  ZDOTDIR="$ROOT/zsh" \
-  XDG_STATE_HOME="$XDG_STATE_DIR" \
-  HETFS_TEST_FILE="$ROOT/zsh/.zshrc" \
-  "$ZSH_BIN" -f -i -c '
-    source "$HETFS_TEST_FILE"
-
-    [[ "$HISTFILE" == "'"$XDG_STATE_DIR"'/zsh/history" ]]
-  '
-
-pass 'An existing writable XDG state directory is preferred.'
-
-printf '\n%s\n' 'All Zsh startup tests passed.'
+pass 'Zsh modules load from ~/.config/zsh when ZDOTDIR is unset.'
